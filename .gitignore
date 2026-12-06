@@ -1,0 +1,13 @@
+# Inventario original: trae precios de compra, no se publica
+*.csv
+inventario/
+
+# Caché de Scryfall (se regenera con el script)
+data/cache/
+
+# Archivos locales
+.claude/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Arcane Codex · Cartas sueltas de Magic: The Gathering</title>
+  <meta name="description" content="Cartas sueltas de Magic: The Gathering. Busca en español o en inglés, aunque lo escribas mal, filtra como en Scryfall y arma tu pedido.">
+  <meta name="theme-color" content="#2233ff">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cards.scryfall.io">
+  <link rel="preconnect" href="https://svgs.scryfall.io">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/estilos.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%232233ff'/%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='white' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='6' fill='white'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="ac-root" id="raiz" data-theme="light">
+  <div class="ac-shell" id="shell">
+
+    <!-- ============================================================ navegación -->
+    <header class="ac-nav">
+      <div class="ac-in">
+        <a class="ac-brand" href="#inicio" aria-label="Arcane Codex, inicio"><span data-logo="34" data-seguir data-color></span><span>ARCANE CODEX.</span></a>
+        <span class="ac-issue" id="navNumero">#—</span>
+        <nav class="ac-links" aria-label="Secciones">
+          <a class="ac-link" href="#catalogo" data-ir="catalogo">Catálogo</a>
+          <a class="ac-link" href="#destacadas" data-ir="destacadas">Destacadas</a>
+          <a class="ac-link" href="#ediciones" data-ir="ediciones">Ediciones</a>
+          <a class="ac-link" href="#comprar" data-ir="comprar">Cómo comprar</a>
+        </nav>
+        <div class="ac-nav-end">
+          <div class="ac-swatches" role="radiogroup" aria-label="Color de la página" data-paletas></div>
+          <button type="button" class="ac-icon" data-tema aria-label="Cambiar tema"></button>
+          <button type="button" class="ac-btn ac-btn-solid ac-cart-btn" data-abrir-carrito><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="ac-cart-txt">Carrito</span> <b class="ac-count" data-cuenta></b></button>
+          <button type="button" class="ac-icon ac-menu-btn" id="btnMenu" aria-expanded="false" aria-controls="menuMovil" aria-label="Menú">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5h11M2.5 11h11"/></svg>
+          </button>
+        </div>
+      </div>
+      <nav class="ac-mobile" id="menuMovil" aria-label="Secciones" hidden>
+        <a class="ac-link" href="#catalogo" data-ir="catalogo">Catálogo</a>
+        <a class="ac-link" href="#destacadas" data-ir="destacadas">Destacadas</a>
+        <a class="ac-link" href="#ediciones" data-ir="ediciones">Ediciones</a>
+        <a class="ac-link" href="#comprar" data-ir="comprar">Cómo comprar</a>
+        <div class="ac-mobile-row">
+          <div class="ac-swatches" role="radiogroup" aria-label="Color de la página" data-paletas></div>
+          <button type="button" class="ac-icon" data-tema aria-label="Cambiar tema"></button>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <!-- ========================================================== inicio -->
+      <section class="ac-hero ac-sec" id="inicio" data-seccion="inicio">
+        <div class="ac-orbits" aria-hidden="true">
+          <svg style="left:38%;top:-30%;width:90cqi;height:90cqi" viewBox="0 0 100 100" fill="none">
+            <g class="ac-orbit-spin"><circle cx="50" cy="50" r="49" stroke="currentColor" stroke-width=".15"/><circle cx="99" cy="50" r=".9" fill="var(--ac-blue)"/></g>
+          </svg>
+          <svg style="left:-22%;top:30%;width:60cqi;height:60cqi" viewBox="0 0 100 100" fill="none" id="orbitaGemas">
+            <g class="ac-orbit-spin ac-orbit-spin-r"><circle cx="50" cy="50" r="49" stroke="currentColor" stroke-width=".2"/></g>
+          </svg>
+        </div>
+        <h1 class="ac-sr">Arcane Codex — cartas sueltas de Magic: The Gathering</h1>
+        <div class="ac-wm" id="marca">
+          <div class="ac-hero-mark">
+            <span data-logo="150" data-seguir data-titulo="Logo de Arcane Codex"></span>
+            <div class="ac-title ac-hero-title" data-solo-ancho><span>ARCANE.</span><span><span class="ac-echo">CODEX</span></span></div>
+          </div>
+        </div>
+        <div class="ac-in">
+          <div class="ac-hero-row">
+            <div class="ac-hero-left">
+              <span class="ac-issue-big" id="heroNumero">#—</span>
+              <div class="ac-title ac-hero-title" data-solo-angosto hidden><span>ARCANE.</span><span><span class="ac-echo">CODEX</span></span></div>
+              <span class="ac-hint ac-mono" aria-live="polite"><i class="ac-pop-dot"></i>cartas en stock · explota las burbujas <b id="explotadas"></b></span>
+            </div>
+            <div class="ac-hero-copy">
+              <span data-asterisco="20"></span>
+              <p>Cartas sueltas de Magic: The Gathering, contadas una por una. Búscalas en español o en inglés —aunque las escribas mal—, fíltralas como en Scryfall y arma tu pedido en minutos.</p>
+              <form class="ac-search ac-search-hero" role="search" data-buscador="inicio" autocomplete="off">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+                <label class="ac-sr" for="qInicio">Buscar cartas</label>
+                <input id="qInicio" type="search" placeholder="Ej.: esqueleto reensamblable, contrahechiso…" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="acInicio">
+                <button type="submit" class="ac-btn ac-btn-solid">Buscar</button>
+                <ul class="ac-ac" id="acInicio" role="listbox" aria-label="Sugerencias" hidden></ul>
+              </form>
+              <div class="ac-ctas">
+                <a class="ac-btn ac-btn-solid" href="#catalogo" data-ir="catalogo">Ver catálogo <svg class="ac-arr" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+                <a class="ac-btn ac-btn-line" href="#destacadas" data-ir="destacadas">Destacadas</a>
+              </div>
+              <div class="ac-credit" id="credito">Arcane Codex · Cartas sueltas de Magic</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== nosotros -->
+      <section class="ac-sec" id="nosotros" data-seccion="nosotros">
+        <div class="ac-band" id="banda">
+          <div class="ac-title ac-band-title"><span>ARCANE.</span><span><span class="ac-echo">CODEX</span></span></div>
+          <span data-asterisco="18"></span>
+        </div>
+        <div class="ac-in">
+          <div class="ac-kicker">
+            <span class="ac-label">Arcane Codex · cartas sueltas de Magic: The Gathering</span>
+            <span data-asterisco="26"></span>
+          </div>
+          <div class="ac-meta">
+            <span class="ac-label">Inventario real</span>
+            <span class="ac-label">Precios de mercado</span>
+            <span class="ac-label">Búsqueda en español</span>
+          </div>
+          <div class="ac-mission ac-reveal" id="mision">
+            <div class="ac-mission-copy">
+              <h2 class="ac-h2">Tu próxima carta ya está en la caja.</h2>
+              <p class="ac-lede">Cada carta de este catálogo existe de verdad: está en nuestras cajas y carpetas, contada y clasificada por edición, acabado y estado. Los precios siguen al mercado y se actualizan cada vez que renovamos el inventario.</p>
+            </div>
+            <dl class="ac-stats" id="estadisticas"></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================== destacadas -->
+      <section class="ac-sec ac-pad" id="destacadas" data-seccion="destacadas" style="padding-top:0">
+        <div class="ac-stage" id="escenario">
+          <div class="ac-orbits" aria-hidden="true">
+            <svg style="left:-12%;top:8%;width:64cqi;height:64cqi" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="49" stroke="currentColor" stroke-width=".18"/><circle cx="50" cy="50" r="20" stroke="currentColor" stroke-width=".18"/></svg>
+          </div>
+          <div class="ac-stage-type ac-title" aria-hidden="true">
+            <span style="position:relative;display:block">CARTAS</span>
+            <span style="position:relative;display:block"><span class="ac-echo">SUELTAS</span><sup id="escenarioNumero"></sup></span>
+          </div>
+          <div class="ac-rib" data-cinta="burbujas" style="--x:26%;--y:62%;--w:190%;--r:-32deg;--k:10"></div>
+          <div class="ac-rib ac-rib-ink" data-cinta="texto" data-texto="SUELTAS" data-grande style="--x:33%;--y:56%;--w:190%;--r:70deg;--k:-14"></div>
+          <div class="ac-rib" data-cinta="burbujas" style="--x:56%;--y:62%;--w:190%;--r:16deg;--k:8"></div>
+          <div class="ac-rib ac-rib-ink" data-cinta="texto" data-texto="arcane codex" data-reversa style="--x:86%;--y:64%;--w:190%;--r:38deg;--k:-18"></div>
+          <div class="ac-stage-foot">
+            <div class="ac-stage-sign"><b>ARCANE CODEX.</b></div>
+            <div class="ac-stage-right">
+              <p class="ac-stage-body">Las joyas de la caja, numeradas como ediciones de un fanzine. Precios de mercado, una sola copia muchas veces: cuando se van, se van.</p>
+              <span class="ac-stage-sign" style="display:inline-flex;align-items:center;gap:6px;color:var(--ac-ink)"><span data-logo="52" data-seguir></span><span data-asterisco="18"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="ac-in ac-reveal" id="destacadasBloque" style="margin-top:clamp(36px,6cqi,72px)">
+          <div class="ac-proj-head">
+            <h2 class="ac-h2" style="max-width:16ch">Destacadas, numeradas como ediciones.</h2>
+            <span class="ac-label" id="destacadasInfo"></span>
+          </div>
+          <div class="ac-feat-grid" id="destacadasGrid"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================== catálogo -->
+      <section class="ac-sec ac-pad" id="catalogo" data-seccion="catalogo" style="padding-top:0">
+        <div class="ac-in">
+          <div class="ac-meta">
+            <span class="ac-label">Catálogo</span>
+            <span class="ac-label" id="catalogoTotal"></span>
+            <span class="ac-label" id="catalogoFecha"></span>
+          </div>
+          <div class="ac-proj-head" style="margin-top:clamp(22px,3cqi,36px);margin-bottom:6px">
+            <h2 class="ac-h2">Encuentra tu carta.</h2>
+            <span data-asterisco="30"></span>
+          </div>
+
+          <div class="ac-searchbar">
+            <form class="ac-search" role="search" data-buscador="catalogo" autocomplete="off">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+              <label class="ac-sr" for="q">Buscar en el catálogo</label>
+              <input id="q" type="search" placeholder="Nombre en español o inglés, o filtros: t:criatura c:verde mv<=3" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="acCatalogo">
+              <button type="button" class="ac-clear" id="limpiarQ" aria-label="Borrar búsqueda" hidden><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+              <button type="button" class="ac-btn ac-btn-line" id="btnAyuda" aria-expanded="false" aria-controls="ayuda">Sintaxis</button>
+              <ul class="ac-ac" id="acCatalogo" role="listbox" aria-label="Sugerencias" hidden></ul>
+            </form>
+            <div class="ac-tools">
+              <button type="button" class="ac-btn ac-btn-line" id="btnFiltros">Filtros <b class="ac-count" id="nFiltros"></b></button>
+              <label class="ac-select"><span class="ac-sr">Ordenar por</span>
+                <select id="orden">
+                  <option value="relevancia">Relevancia</option>
+                  <option value="precio-desc">Precio: mayor a menor</option>
+                  <option value="precio-asc">Precio: menor a mayor</option>
+                  <option value="nombre">Nombre (A–Z)</option>
+                  <option value="mv">Valor de maná</option>
+                  <option value="rareza">Rareza</option>
+                  <option value="edicion">Edición más reciente</option>
+                  <option value="popularidad">Popularidad (EDHREC)</option>
+                  <option value="stock">Más copias</option>
+                  <option value="nuevas">Recién llegadas</option>
+                </select>
+              </label>
+              <div class="ac-seg" role="group" aria-label="Idioma de los nombres">
+                <button type="button" data-idioma-nombres="es" aria-pressed="true">ES</button>
+                <button type="button" data-idioma-nombres="en" aria-pressed="false">EN</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ac-ayuda" id="ayuda" hidden></div>
+
+          <div class="ac-quick" id="rapidos"></div>
+          <div class="ac-activos" id="activos" aria-live="polite"></div>
+
+          <div class="ac-cat">
+            <aside class="ac-panel" id="panel" aria-label="Filtros">
+              <div class="ac-panel-head"><h2>Filtros</h2><button type="button" class="ac-icon" data-cerrar-panel aria-label="Cerrar filtros"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
+              <div class="ac-panel-body" id="panelCuerpo"></div>
+              <div class="ac-panel-foot"><button type="button" class="ac-btn ac-btn-line" data-limpiar-filtros>Limpiar</button><button type="button" class="ac-btn ac-btn-solid" data-cerrar-panel id="verResultados">Ver resultados</button></div>
+            </aside>
+            <div class="ac-results">
+              <div class="ac-res-head"><span class="ac-label" id="conteo" aria-live="polite">Cargando…</span><small id="interpretacion"></small></div>
+              <div class="ac-grid" id="grid"></div>
+              <div class="ac-empty" id="vacio" hidden></div>
+              <div class="ac-more-row"><button type="button" class="ac-btn ac-btn-line" id="masBtn" hidden>Cargar más</button></div>
+              <div class="ac-centinela" id="centinela"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= ediciones -->
+      <section class="ac-sec ac-pad" id="ediciones" data-seccion="ediciones" style="padding-top:0">
+        <div class="ac-in ac-reveal">
+          <div class="ac-meta">
+            <span class="ac-label">Ediciones</span>
+            <span class="ac-label" id="edicionesTotal"></span>
+            <span class="ac-label" id="edicionesRango"></span>
+          </div>
+          <div class="ac-proj-head" style="margin-top:clamp(22px,3cqi,36px);margin-bottom:0">
+            <h2 class="ac-h2">Todas las ediciones, una sola caja.</h2>
+            <span data-asterisco="30"></span>
+          </div>
+          <div class="ac-nights">
+            <div class="ac-sky" id="setWidget"></div>
+            <div>
+              <div class="ac-filters" role="group" aria-label="Tipo de edición" id="setTipos"></div>
+              <ul class="ac-events" id="setLista"></ul>
+              <div class="ac-more-row" style="justify-content:flex-start;padding-top:16px"><button type="button" class="ac-btn ac-btn-line" id="setMas" hidden></button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= comprar -->
+      <section class="ac-sec ac-pad" id="comprar" data-seccion="comprar" style="padding-top:0">
+        <div class="ac-in ac-reveal">
+          <div class="ac-meta">
+            <span class="ac-label">Cómo comprar</span>
+            <span class="ac-label" id="pedidoMeta">Pedido</span>
+            <span class="ac-label" id="pedidoCanal">Pago y entrega por mensaje</span>
+          </div>
+          <div class="ac-join">
+            <div>
+              <h2 class="ac-h2" style="margin-top:clamp(18px,3cqi,30px)">Tres pasos y la carta es tuya.</h2>
+              <p class="ac-lede" style="margin:16px 0 22px">No necesitas cuenta. Arma el pedido aquí, envíanoslo y coordinamos el pago y la entrega por mensaje.</p>
+              <ol class="ac-tiers" id="pasos">
+                <li class="ac-tier" data-paso="1"><span class="ac-tier-num">01</span><span class="ac-tier-name">Busca</span><p>Escribe el nombre en español o en inglés. Si te equivocas en una letra, igual la encontramos.</p></li>
+                <li class="ac-tier" data-paso="2"><span class="ac-tier-num">02</span><span class="ac-tier-name">Arma tu pedido</span><p>Agrega cartas al carrito. Te mostramos cuántas copias hay de cada una.</p></li>
+                <li class="ac-tier" data-paso="3"><span class="ac-tier-num">03</span><span class="ac-tier-name">Envíalo</span><p>Mándanos el pedido y confirmamos disponibilidad, pago y entrega.</p></li>
+              </ol>
+              <form class="ac-form" id="formPedido" novalidate>
+                <label class="ac-sr" for="pedNombre">Tu nombre</label>
+                <input class="ac-field" id="pedNombre" maxlength="40" autocomplete="name" placeholder="Tu nombre">
+                <label class="ac-sr" for="pedNota">Ciudad o nota</label>
+                <input class="ac-field" id="pedNota" maxlength="120" placeholder="Ciudad o nota (opcional)">
+                <button type="submit" class="ac-btn ac-btn-solid" id="pedEnviar">Enviar pedido</button>
+              </form>
+              <p class="ac-msg" id="pedMsg" role="status" aria-live="polite"></p>
+            </div>
+            <div class="ac-card-wrap">
+              <div class="ac-member" id="tarjeta" role="img" aria-label="Vista previa de tu pedido">
+                <div class="ac-member-bg" id="tarjetaFondo"></div>
+                <div class="ac-member-rib" id="tarjetaCinta"></div>
+                <div class="ac-member-in">
+                  <div class="ac-member-top">
+                    <div class="ac-title"><span>ARCANE.</span><span><span class="ac-echo">CODEX</span></span></div>
+                    <span data-logo="52" data-hueco="transparent"></span>
+                  </div>
+                  <div class="ac-member-bottom">
+                    <div style="min-width:0;flex:1">
+                      <small id="tarjetaDetalle">0 cartas</small>
+                      <div class="ac-member-name" id="tarjetaNombre">Tu nombre</div>
+                    </div>
+                    <div class="ac-member-no"><small id="tarjetaNumero">Pedido</small><span id="tarjetaTotal">$0</span></div>
+                  </div>
+                </div>
+                <div class="ac-member-shine"></div>
+              </div>
+              <span class="ac-mono" style="color:var(--ac-muted)">Pasa el puntero · la tarjeta se inclina</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================================================ pie -->
+    <footer class="ac-sec">
+      <div class="ac-foot-band" id="bandaPie">
+        <div class="ac-title"><span>ARCANE.</span><span><span class="ac-echo">CODEX</span></span></div>
+        <div class="ac-band-tag" data-solo-ancho>cartas sueltas <span data-logo="48" data-hueco="transparent"></span></div>
+      </div>
+      <div class="ac-in ac-foot">
+        <p class="ac-tagline">TODO SE PUEDE ENCONTRAR.  INCLUSO MAL ESCRITO.</p>
+        <span class="ac-label" style="color:var(--ac-ink);font-size:9.5px">ARCANE CODEX · CARTAS SUELTAS DE MAGIC: THE GATHERING</span>
+        <nav class="ac-foot-links" aria-label="Pie de página" id="pieEnlaces">
+          <a href="#catalogo" data-ir="catalogo">Catálogo</a>
+          <a href="#destacadas" data-ir="destacadas">Destacadas</a>
+          <a href="#ediciones" data-ir="ediciones">Ediciones</a>
+          <a href="#comprar" data-ir="comprar">Cómo comprar</a>
+        </nav>
+        <div class="ac-foot-end">
+          <button type="button" class="ac-icon" data-tema aria-label="Cambiar tema"></button>
+          <a href="#inicio" class="ac-toggle" data-ir="inicio">Volver arriba ↑</a>
+          <span class="ac-mono" id="copy"></span>
+        </div>
+        <p class="ac-legal">Magic: The Gathering, sus símbolos de maná y nombres de cartas son propiedad de Wizards of the Coast. Imágenes, textos y precios de referencia provienen de Scryfall. Arcane Codex no está afiliado a Wizards of the Coast ni a Scryfall.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ====================================================== capas -->
+  <div class="ac-velo" id="velo" hidden></div>
+
+  <aside class="ac-drawer" id="carrito" role="dialog" aria-modal="true" aria-labelledby="carritoTitulo" data-abierto="false" inert>
+    <div class="ac-drawer-head" id="carritoCabeza">
+      <div class="ac-title" id="carritoTitulo"><span>TU</span><span><span class="ac-echo">PEDIDO.</span></span></div>
+      <button type="button" class="ac-icon" data-cerrar-carrito aria-label="Cerrar carrito"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+    </div>
+    <div class="ac-drawer-body" id="carritoLista"></div>
+    <div class="ac-drawer-foot" id="carritoPie">
+      <div class="ac-total"><span id="carritoCuenta">0 cartas</span><b id="carritoTotal">$0</b></div>
+      <button type="button" class="ac-btn ac-btn-solid" id="carritoEnviar">Enviar pedido</button>
+      <div class="ac-row"><button type="button" class="ac-linkbtn" id="carritoCopiar">Copiar pedido</button><button type="button" class="ac-linkbtn" id="carritoVaciar">Vaciar carrito</button></div>
+    </div>
+  </aside>
+
+  <div class="ac-modal" id="ficha" role="dialog" aria-modal="true" aria-labelledby="fichaTitulo" hidden>
+    <div class="ac-modal-card" id="fichaCaja"></div>
+  </div>
+
+  <div class="ac-aviso" id="aviso" role="status" aria-live="polite"><span id="avisoTexto"></span></div>
+</div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/mtg-es.js"></script>
+<script src="data/inventario.js"></script>
+<script src="assets/js/busqueda.js"></script>
+<script src="assets/js/burbujas.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
