@@ -11,3 +11,7 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# Node: dependencias y build (Netlify arma dist/ en cada despliegue)
+node_modules/
+dist/

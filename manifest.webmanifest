@@ -1,0 +1,35 @@
+{
+  "id": "./",
+  "name": "Arcane Codex · Cartas de Magic",
+  "short_name": "Arcane Codex",
+  "description": "Cartas sueltas de Magic: The Gathering. Busca en español o en inglés, aunque lo escribas mal, filtra como en Scryfall y arma tu pedido.",
+  "lang": "es-CO",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#2233ff",
+  "categories": ["shopping", "games", "entertainment"],
+  "icons": [
+    { "src": "assets/icons/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icono-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icons/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Buscar cartas",
+      "short_name": "Catálogo",
+      "url": "./#catalogo",
+      "icons": [{ "src": "assets/icons/icono-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Cartas destacadas",
+      "short_name": "Destacadas",
+      "url": "./#destacadas",
+      "icons": [{ "src": "assets/icons/icono-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "arcane-codex",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tienda de cartas sueltas de Magic: The Gathering con buscador en español. Página estática instalable (PWA).",
+  "scripts": {
+    "dev": "node scripts/servidor.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/servidor.mjs dist",
+    "start": "node scripts/servidor.mjs dist --red",
+    "iconos": "node scripts/iconos.mjs",
+    "inventario": "python scripts/construir_inventario.py"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

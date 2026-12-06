@@ -1,0 +1,98 @@
+/* Arcane Codex — service worker de la app (PWA).
+   Guarda una copia de la página para que abra sin conexión y se pueda instalar.
+   Siempre pide primero a la red: con internet se ven el inventario, los precios y el código
+   más recientes; la copia guardada solo se usa cuando no hay conexión.
+   Las imágenes de Scryfall y las fuentes de Google no pasan por aquí: las guarda el navegador. */
+
+var VERSION = "dev" // npm run build escribe aquí una huella del contenido publicado
+var ARCHIVOS = null // npm run build escribe aquí la lista de archivos publicados
+var PREFIJO = "arcane-codex-"
+var CACHE = PREFIJO + VERSION
+
+// Sin build (npm run dev): lo indispensable para abrir sin conexión
+var BASICOS = [
+  "./",
+  "manifest.webmanifest",
+  "assets/css/estilos.css",
+  "assets/js/config.js",
+  "assets/js/mtg-es.js",
+  "data/inventario.js",
+  "assets/js/busqueda.js",
+  "assets/js/burbujas.js",
+  "assets/js/app.js",
+  "assets/js/pwa.js",
+]
+
+self.addEventListener("install", function (evento) {
+  evento.waitUntil(
+    caches
+      .open(CACHE)
+      .then(function (cache) {
+        return Promise.all(
+          (ARCHIVOS || BASICOS).map(function (url) {
+            // no-cache: pregunta al servidor; si el archivo no cambió, no se descarga de nuevo
+            return cache.add(new Request(url, { cache: "no-cache" })).catch(function () {})
+          }),
+        )
+      })
+      .then(function () {
+        return self.skipWaiting()
+      }),
+  )
+})
+
+self.addEventListener("activate", function (evento) {
+  evento.waitUntil(
+    caches
+      .keys()
+      .then(function (claves) {
+        return Promise.all(
+          claves.map(function (clave) {
+            if (clave.indexOf(PREFIJO) === 0 && clave !== CACHE) return caches.delete(clave)
+          }),
+        )
+      })
+      .then(function () {
+        return self.clients.claim()
+      }),
+  )
+})
+
+self.addEventListener("fetch", function (evento) {
+  var pedido = evento.request
+  if (pedido.method !== "GET" || new URL(pedido.url).origin !== self.location.origin) return
+  evento.respondWith(
+    fetch(pedido)
+      .then(function (respuesta) {
+        if (respuesta.ok && respuesta.status === 200 && respuesta.type === "basic" && !respuesta.redirected) {
+          var copia = respuesta.clone()
+          evento.waitUntil(
+            caches
+              .open(CACHE)
+              .then(function (cache) {
+                return cache.put(pedido, copia)
+              })
+              .catch(function () {}),
+          )
+        }
+        return respuesta
+      })
+      .catch(function () {
+        return caches.match(pedido, { ignoreSearch: true }).then(function (guardada) {
+          if (guardada) return guardada
+          if (pedido.mode !== "navigate") return Response.error()
+          return caches.match("./").then(function (inicio) {
+            return (
+              inicio ||
+              new Response(
+                '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+                  '<title>Sin conexión · Arcane Codex</title><p style="font:16px system-ui;padding:24px">' +
+                  "Sin conexión. Abre Arcane Codex cuando vuelvas a tener internet.</p>",
+                { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
+              )
+            )
+          })
+        })
+      }),
+  )
+})
