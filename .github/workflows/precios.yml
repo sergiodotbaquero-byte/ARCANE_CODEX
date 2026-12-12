@@ -1,0 +1,56 @@
+# Precios de mercado (Scryfall) y TRM (Superintendencia Financiera) de la tienda.
+#
+# Corre todos los días y publica data/precios.js una vez por semana, o antes si una
+# carta sube fuerte (las reglas están en scripts/actualizar_precios.mjs). Cada
+# publicación es un commit en main y, por lo tanto, un despliegue nuevo de la página.
+#
+# Publicar ya:  pestaña Actions → Precios → Run workflow.
+# Apagarlo:     pestaña Actions → Precios → menú ··· → Disable workflow.
+name: Precios
+
+on:
+  schedule:
+    - cron: "17 11 * * *" # todos los días a las 6:17 a. m. de Colombia (11:17 UTC)
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: Publicar precios nuevos aunque no toque
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precios
+  cancel-in-progress: false
+
+jobs:
+  precios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Consultar precios y TRM
+        env:
+          FORZAR: ${{ inputs.forzar && '1' || '' }}
+          DIAS_ENTRE_PUBLICACIONES: "7" # 1 = publicar a diario (un despliegue por día)
+          ALERTA_PORCENTAJE: "25"
+          ALERTA_USD: "3"
+        run: |
+          node --version
+          node scripts/actualizar_precios.mjs
+
+      - name: Publicar si hay precios nuevos
+        run: |
+          if [ -z "$(git status --porcelain -- data/precios.js)" ]; then
+            echo "No hay precios nuevos que publicar."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/precios.js
+          git commit -m "Precios y TRM del $(TZ=America/Bogota date +%F)"
+          git pull --rebase
+          git push

@@ -1,106 +1,152 @@
 #!/usr/bin/env node
-// Arcane Codex — genera los íconos de la app (npm run iconos) con el logo de la página:
-// anillo, cinco gemas de maná y la aguja de brújula, en blanco sobre el azul de la tienda.
+// Arcane Codex — genera los íconos de la app (npm run iconos) con el sello de la marca
+// (SHAPE_IDENTITY/assets/sigilum-isotipo.svg): anillo astrolabio, puntos cardinales, nodos,
+// marco biselado con proporción de carta y estrella de cuatro puntas, en pergamino y zafiro
+// sobre azul noche.
 //
-// Sin dependencias: cada figura se dibuja con su distancia al píxel (bordes suavizados) y el
-// PNG se escribe con zlib. Para cambiar los colores edita FONDO y TINTA y vuelve a correrlo.
+// Sin dependencias: cada píxel se muestrea 5×5 veces para suavizar los bordes y el PNG se
+// escribe con zlib. Para cambiar los colores edita la PALETA y vuelve a correrlo.
 
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { deflateSync } from "node:zlib"
 
-const FONDO = "#2233ff" // azul de la tienda (theme_color del manifiesto)
-const TINTA = "#ffffff"
+const PALETA = { noche: "#0B1D3A", zafiro: "#163A63", pergamino: "#E7DCCF" }
 
 const CARPETA = join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "icons")
 
-// [archivo, tamaño en px, fondo, tamaño del logo como fracción del ícono]
-// «redondo»: cuadrado de esquinas redondas (computador). «lleno»: todo el cuadro, con el logo
+// [archivo, tamaño en px, fondo, tamaño del sello como fracción del ícono]
+// «redondo»: cuadrado de esquinas redondas (computador). «lleno»: todo el cuadro, con el sello
 // dentro de la zona segura del 80 % (Android recorta en círculo; iOS redondea las esquinas).
 const ICONOS = [
-  ["icono-192.png", 192, "redondo", 0.76],
-  ["icono-512.png", 512, "redondo", 0.76],
-  ["icono-maskable-192.png", 192, "lleno", 0.72],
-  ["icono-maskable-512.png", 512, "lleno", 0.72],
-  ["icono-180.png", 180, "lleno", 0.74],
+  ["icono-192.png", 192, "redondo", 0.84],
+  ["icono-512.png", 512, "redondo", 0.84],
+  ["icono-maskable-192.png", 192, "lleno", 0.76],
+  ["icono-maskable-512.png", 512, "lleno", 0.76],
+  ["icono-180.png", 180, "lleno", 0.8],
 ]
+const MUESTRAS = 5 // por lado: 25 muestras por píxel
 
-// ---------------------------------------------------------------- figuras
+// ------------------------------------------------------------ geometría (caja de 512)
 const color = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-const suave = (d) => Math.max(0, Math.min(1, 0.5 - d)) // d en píxeles; < 0 es adentro
+const NOCHE = color(PALETA.noche), ZAFIRO = color(PALETA.zafiro), PERGAMINO = color(PALETA.pergamino)
 
-function segmento(px, py, [ax, ay], [bx, by]) {
-  const dx = bx - ax, dy = by - ay
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy)
-}
+const puntos = (s) => s.split(" ").map((p) => p.split(",").map(Number))
+const MARCO = puntos("190,116 322,116 356,150 356,362 322,396 190,396 156,362 156,150")
+const FILETE = puntos("196,130 316,130 342,156 342,356 316,382 196,382 170,356 170,156")
+const CARDINALES = [[[256, 42], [256, 82]], [[256, 430], [256, 470]], [[42, 256], [82, 256]], [[430, 256], [470, 256]]]
+const NODOS = [[117.4, 117.4], [394.6, 117.4], [394.6, 394.6], [117.4, 394.6]]
 
-// Barra de extremos rectos (el corte que atraviesa el anillo)
-function barra(px, py, [ax, ay], [bx, by], grosor) {
-  const largo = Math.hypot(bx - ax, by - ay)
-  const ux = (bx - ax) / largo, uy = (by - ay) / largo
-  const u = Math.abs((px - ax) * ux + (py - ay) * uy - largo / 2) - largo / 2
-  const v = Math.abs(-(px - ax) * uy + (py - ay) * ux) - grosor / 2
-  return Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0)
-}
+// Estrella: cuatro curvas cuadráticas aplanadas en un polígono
+const CURVAS = [
+  [[256, 158], [268, 244], [324, 256]],
+  [[324, 256], [268, 268], [256, 354]],
+  [[256, 354], [244, 268], [188, 256]],
+  [[188, 256], [244, 244], [256, 158]],
+]
+const ESTRELLA = CURVAS.flatMap(([a, c, b]) =>
+  Array.from({ length: 32 }, (_, i) => {
+    const t = i / 32, u = 1 - t
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]
+  }),
+)
 
-function cajaRedonda(px, py, centro, mitad, radio) {
-  const qx = Math.abs(px - centro) - (mitad - radio), qy = Math.abs(py - centro) - (mitad - radio)
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radio
-}
-
-// Mismo dibujo que logo() en assets/js/burbujas.js (caja de 100 unidades, aguja a -45°)
-function dibujar(tam, fondo, fraccion) {
-  const c = tam / 2, s = (tam * fraccion) / 100
-  const giro = -Math.PI / 4
-  const P = (x, y, girar) => {
-    let dx = x - 50, dy = y - 50
-    if (girar) [dx, dy] = [dx * Math.cos(giro) - dy * Math.sin(giro), dx * Math.sin(giro) + dy * Math.cos(giro)]
-    return [c + dx * s, c + dy * s]
-  }
-  const gemas = [0, 1, 2, 3, 4].map((k) => {
-    const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5
-    return P(50 + Math.cos(a) * 17.5, 50 + Math.sin(a) * 17.5)
+// Distancia con signo a un polígono convexo (negativa adentro). Afuera, cerca de los vértices,
+// da el contorno en inglete: igual que un trazo SVG con stroke-linejoin="miter".
+function preparar(poligono) {
+  const cx = poligono.reduce((s, p) => s + p[0], 0) / poligono.length
+  const cy = poligono.reduce((s, p) => s + p[1], 0) / poligono.length
+  return poligono.map((a, i) => {
+    const b = poligono[(i + 1) % poligono.length]
+    let nx = b[1] - a[1], ny = a[0] - b[0]
+    const l = Math.hypot(nx, ny)
+    nx /= l
+    ny /= l
+    if (nx * (cx - a[0]) + ny * (cy - a[1]) > 0) [nx, ny] = [-nx, -ny]
+    return [nx, ny, nx * a[0] + ny * a[1]]
   })
-  const corte = [P(8, 58, true), P(86, 58, true)]
-  const flecha = [P(86, 50, true), P(98, 50, true)]
-  const punta = [P(85, 38, true), P(98, 50, true), P(85, 62, true)]
-  const [fr, fg, fb] = color(FONDO), [tr, tg, tb] = color(TINTA)
+}
+const BORDES_MARCO = preparar(MARCO), BORDES_FILETE = preparar(FILETE)
+const distancia = (bordes, x, y) => Math.max(...bordes.map(([nx, ny, c]) => nx * x + ny * y - c))
 
+function dentro(poligono, x, y) {
+  let si = false
+  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
+    const [xi, yi] = poligono[i], [xj, yj] = poligono[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) si = !si
+  }
+  return si
+}
+function segmento(x, y, [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy)
+}
+
+// Capas del sello de abajo arriba en un punto (x, y) de la caja de 512. Devuelve el color
+// pintado encima del fondo, o null. `g` son los grosores (crecen en íconos pequeños).
+function sello(x, y, g) {
+  let col = null, a = 0
+  const pintar = (c, alfa) => {
+    if (!col) {
+      col = c
+      a = alfa
+      return
+    }
+    col = c.map((v, i) => v * alfa + col[i] * (1 - alfa))
+    a = alfa + a * (1 - alfa)
+  }
+  const r = Math.hypot(x - 256, y - 256)
+  if (Math.abs(r - 196) <= g.anillo / 2) pintar(ZAFIRO, 1)
+  if (Math.abs(r - 180) <= g.fino / 2) pintar(PERGAMINO, 0.55)
+  if (CARDINALES.some(([p, q]) => segmento(x, y, p, q) <= g.cardinal / 2)) pintar(PERGAMINO, 1)
+  if (NODOS.some(([nx, ny]) => Math.hypot(x - nx, y - ny) <= g.nodo)) pintar(PERGAMINO, 0.75)
+  const df = distancia(BORDES_FILETE, x, y)
+  if (df <= 0) pintar(ZAFIRO, 0.22)
+  if (Math.abs(df) <= g.filete / 2) pintar(ZAFIRO, 1)
+  if (Math.abs(distancia(BORDES_MARCO, x, y)) <= g.marco / 2) pintar(PERGAMINO, 1)
+  if (x > 186 && x < 326 && y > 156 && y < 356 && dentro(ESTRELLA, x, y)) {
+    const dx = Math.abs(x - 256), dy = Math.abs(y - 256)
+    if (dx / 7 + dy / 10 <= 1) pintar(PERGAMINO, 1) // núcleo
+    else if (dx / 18 + dy / 24 <= 1) pintar(NOCHE, 1) // diamante calado
+    else pintar(PERGAMINO, 1)
+  }
+  return col ? [col, a] : null
+}
+
+function dibujar(tam, fondo, fraccion) {
+  const escala = (tam * fraccion) / 440 // píxeles por unidad del dibujo
+  const g = (base, px) => Math.max(base, px / escala)
+  const grosor = { anillo: g(5, 1.1), fino: g(2, 0.7), cardinal: g(4, 1.2), nodo: g(3.5, 0.9), filete: g(3, 0.6), marco: g(8, 1.6) }
+  const radioFondo = tam * 0.225
   const pixeles = Buffer.alloc(tam * tam * 4)
   for (let y = 0; y < tam; y++) {
     for (let x = 0; x < tam; x++) {
-      const px = x + 0.5, py = y + 0.5
-      const r = Math.hypot(px - c, py - c)
-      let logo = Math.min(Math.abs(r - 36 * s) - 4.5 * s, r - 2.8 * s) // anillo y punto central
-      for (const [gx, gy] of gemas) logo = Math.min(logo, Math.hypot(px - gx, py - gy) - 5.6 * s)
-      const aguja = Math.min(
-        segmento(px, py, ...flecha) - 4 * s,
-        segmento(px, py, punta[0], punta[1]) - 3.5 * s,
-        segmento(px, py, punta[1], punta[2]) - 3.5 * s,
-      )
-
-      // capas de abajo arriba, como en el SVG: fondo, logo, corte (color del fondo), aguja
       let R = 0, G = 0, B = 0, A = 0
-      const pintar = (cr, cg, cb, a) => {
-        if (a <= 0) return
-        const na = a + A * (1 - a)
-        R = (cr * a + R * A * (1 - a)) / na
-        G = (cg * a + G * A * (1 - a)) / na
-        B = (cb * a + B * A * (1 - a)) / na
-        A = na
+      for (let sy = 0; sy < MUESTRAS; sy++) {
+        for (let sx = 0; sx < MUESTRAS; sx++) {
+          const px = x + (sx + 0.5) / MUESTRAS, py = y + (sy + 0.5) / MUESTRAS
+          if (fondo === "redondo") {
+            const qx = Math.abs(px - tam / 2) - (tam / 2 - radioFondo), qy = Math.abs(py - tam / 2) - (tam / 2 - radioFondo)
+            if (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) > radioFondo) continue
+          }
+          let c = NOCHE
+          const capa = sello(256 + (px - tam / 2) / escala, 256 + (py - tam / 2) / escala, grosor)
+          if (capa) c = capa[0].map((v, i) => v * capa[1] + NOCHE[i] * (1 - capa[1]))
+          R += c[0]
+          G += c[1]
+          B += c[2]
+          A += 1
+        }
       }
-      pintar(fr, fg, fb, fondo === "lleno" ? 1 : suave(cajaRedonda(px, py, c, c, tam * 0.225)))
-      pintar(tr, tg, tb, suave(logo))
-      pintar(fr, fg, fb, suave(barra(px, py, ...corte, 5 * s)))
-      pintar(tr, tg, tb, suave(aguja))
-
       const i = (y * tam + x) * 4
-      pixeles[i] = Math.round(R * 255)
-      pixeles[i + 1] = Math.round(G * 255)
-      pixeles[i + 2] = Math.round(B * 255)
-      pixeles[i + 3] = Math.round(A * 255)
+      if (A) {
+        pixeles[i] = Math.round((R / A) * 255)
+        pixeles[i + 1] = Math.round((G / A) * 255)
+        pixeles[i + 2] = Math.round((B / A) * 255)
+      }
+      pixeles[i + 3] = Math.round((A / (MUESTRAS * MUESTRAS)) * 255)
     }
   }
   return pixeles

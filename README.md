@@ -1,12 +1,13 @@
 # Arcane Codex · tienda de cartas sueltas de Magic
 
 Página estática (HTML, CSS y JavaScript sin dependencias) para vender las cartas del inventario.
-El diseño parte de la plantilla de pósteres con burbujas; los datos de cada carta vienen de Scryfall.
+El diseño sigue la identidad visual de la marca (ver «Identidad visual»); los datos de cada carta vienen de Scryfall.
 Se maneja con Node.js (sin paquetes que instalar), se publica en Netlify y se instala como app.
 
 - **Buscador en español** que tolera tildes, mayúsculas y errores de ortografía (`eskeleto`, `berdiguardian`, `contra hechiso`).
 - **Filtros de Scryfall**: color, identidad, tipo, valor de maná, rareza, edición, formato, fuerza/resistencia, habilidades, acabado, idioma, precio, artista, año, borde, marco y más, en un panel o escritos en la barra de búsqueda.
-- **Pedido sin cuentas**: el cliente arma el carrito y lo envía por WhatsApp (o lo copia para pegarlo en cualquier chat).
+- **Compra como en TOP DECK**: cada impresión es una sola carta en la vitrina (con sus versiones de acabado, estado e idioma), se agrega con la bolsa y vuela al carrito; la ficha se gira y se voltea, y el selector de cantidad avisa cuando no quedan más copias. Ver «Cómo compran los clientes».
+- **Pedido sin cuentas**: el cliente escribe sus datos y elige la entrega, y el pedido sale escrito por WhatsApp (o se copia para pegarlo en cualquier chat), con un recibo y su número.
 - **App instalable (PWA)**: se instala en el teléfono o el computador y abre sin conexión con la última copia.
 
 ## Abrir la página
@@ -32,6 +33,7 @@ y abre <http://localhost:8765>. No hace falta `npm install`: no hay dependencias
 | `npm run preview` | Arma `dist/` y la sirve: es exactamente lo que publica Netlify |
 | `npm start` | Sirve `dist/` en hostings que corren Node (usa la variable `PORT`) |
 | `npm run inventario` | Regenera `data/inventario.js` desde los CSV (corre el script de Python) |
+| `npm run precios` | Pone al día los precios de mercado y la TRM en `data/precios.js` (ver [Precios y TRM](#precios-y-trm)) |
 | `npm run iconos` | Vuelve a dibujar los íconos de la app |
 
 ## Actualizar el inventario
@@ -43,7 +45,8 @@ y abre <http://localhost:8765>. No hace falta `npm install`: no hay dependencias
    python scripts/construir_inventario.py
    ```
 
-3. Recarga la página.
+3. Ejecuta `npm run precios` para que `data/precios.js` corresponda al inventario nuevo.
+4. Recarga la página.
 
 El script consulta la API de Scryfall y escribe `data/inventario.js`, que es lo único que carga la página. La primera vez tarda unos minutos porque Scryfall limita la velocidad de las consultas. Las siguientes veces reutiliza la caché de `data/cache/` y termina en segundos.
 
@@ -53,6 +56,33 @@ El script consulta la API de Scryfall y escribe `data/inventario.js`, que es lo 
 - **Los precios de compra de los CSV nunca se leen ni se publican.** Si Scryfall no tiene precio de mercado para una carta, se aplica el mínimo por rareza de `config.js`.
 - Si la carta física está en español (u otro idioma), la página muestra esa impresión. Los nombres y textos en español salen de las impresiones en español de Scryfall; hoy cubren el 97 % del inventario.
 
+## Precios y TRM
+
+Cada precio sale del precio de mercado de TCGplayer que publica Scryfall (en dólares, por impresión y acabado) y de la TRM oficial del día, que certifica la Superintendencia Financiera y se publica en datos.gov.co:
+
+> precio = USD × TRM × `margen` × `recargoFoil` (solo foils) × factor del estado, nunca menos del mínimo por rareza, redondeado hacia arriba.
+
+`npm run precios` consulta las dos fuentes y escribe `data/precios.js` (61 consultas a Scryfall, menos de un minuto). Si ese archivo falta o es de otro inventario, la página usa los precios con los que se generó el inventario. Si una carta en otro idioma no tiene precio propio, se usa el de su impresión en inglés.
+
+```powershell
+npm run precios               # escribe data/precios.js si toca (reglas abajo)
+npm run precios -- --forzar   # lo escribe ya
+npm run precios -- --revisar  # solo muestra qué cambió, sin escribir
+```
+
+**Se actualiza solo con GitHub Actions** (`.github/workflows/precios.yml`). Corre todos los días a las 6:17 a. m. y sube `data/precios.js` a `main`, lo que publica una versión nueva en Netlify, cuando:
+
+- pasaron 7 días desde la última publicación;
+- una carta subió 25 % y al menos US$3, o una carta que no tenía precio ahora vale US$3 o más;
+- el inventario cambió.
+
+No publica a diario porque en el plan gratis de Netlify por créditos cada despliegue gasta 15 de los 300 créditos del mes. Las cifras se cambian en el workflow (`DIAS_ENTRE_PUBLICACIONES`, `ALERTA_PORCENTAJE`, `ALERTA_USD`); con `DIAS_ENTRE_PUBLICACIONES: "1"` publica todos los días.
+
+- **Publicar ya**: en GitHub, pestaña **Actions → Precios → Run workflow**.
+- **Apagarlo**: **Actions → Precios → ··· → Disable workflow**. Se vuelve a encender con **Enable workflow**.
+- GitHub apaga los workflows programados de un repositorio público después de 60 días sin actividad; se encienden igual.
+- Cada ejecución deja un resumen con la TRM, cuántos precios cambiaron y las subidas fuertes.
+
 ## Ajustes: `assets/js/config.js`
 
 No hace falta regenerar el inventario después de editar este archivo.
@@ -60,14 +90,31 @@ No hace falta regenerar el inventario después de editar este archivo.
 | Ajuste | Para qué sirve |
 |---|---|
 | `moneda`, `locale` | Moneda y formato de los precios (`"COP"`, `"es-CO"`). Usa `"USD"` para no convertir. |
-| `tasaUSD` | Cuántos pesos vale 1 USD. **Está en 4.000 de ejemplo: ponle la tasa del día.** |
+| `tasaUSD` | `"trm"` usa la TRM oficial del día (viene en `data/precios.js`). Un número, por ejemplo `4000`, fija la tasa a mano. |
+| `tasaRespaldo` | Tasa que se usa con `"trm"` si no hay TRM disponible. |
 | `margen` | Multiplicador sobre el precio de mercado (`1.1` = +10 %). |
 | `recargoFoil` | Multiplicador extra solo para foils (`1` = sin recargo). |
 | `redondeo` | Redondea hacia arriba a múltiplos de este valor (500 → $ 12.500). |
 | `minimos` | Precio mínimo por rareza (común, infrecuente, rara, mítica, especial). |
+| `condiciones` | Multiplicador por estado (`NM` 1, `LP` 0,9, `MP` 0,75, `HP` 0,6, `DMG` 0,45). Scryfall da un solo precio, el de una carta en buen estado. |
 | `whatsapp` | Número con indicativo y sin `+` (por ejemplo `"573001234567"`). Vacío = el pedido se copia para pegarlo donde quieras. |
+| `entrega.envio` | `costo`: lo que cuesta el envío a domicilio (`null` = se confirma por mensaje). `gratisDesde`: subtotal desde el que es gratis (`null` = nunca); el carrito dice cuánto falta. |
+| `entrega.personal` | Texto de la entrega en persona (`""` = no se ofrece). |
 | `instagram`, `correo` | Opcionales; aparecen en el pie de página. |
 | `porPagina`, `destacadas` | Cartas por tanda en el catálogo y cuántas mostrar en «Destacadas» (las de mayor precio). |
+
+## Cómo compran los clientes
+
+La experiencia de compra viene de la tienda TOP DECK (que a su vez partió de componentes de [21st.dev](https://21st.dev)), reescrita sin dependencias en `assets/js/compra.js`:
+
+1. **Vitrina**: una carta por impresión. Muestra precio «desde» si sus versiones cuestan distinto, los estados e idiomas que hay, el ilustrador y cuántas copias quedan. Con mouse se inclina hacia el puntero con un reflejo de vela; las más buscadas (EDHREC y precio) tienen un aura detrás.
+2. **Bolsa**: agrega la versión más barata que quede libre. Una carta boca abajo, con el dorso de Arcane Codex, vuela en arco hasta el botón del carrito.
+3. **Ficha**: la carta se arrastra para girarla y un toque la voltea (las de dos caras muestran su reverso; las demás, el dorso de la casa). Debajo se elige el acabado y, si hay varias, la versión de estado e idioma. La cantidad no pasa de las copias libres: en el límite el selector tiembla y dice por qué. Al agregar, la ficha se cierra y la carta vuela al carrito.
+4. **Carrito**: cada línea tiene su selector (en cero se quita, con «Deshacer») y papelera. El total rueda hasta el valor nuevo.
+5. **Finalizar pedido**: nombre, celular y correo opcional; envío a domicilio (dirección y ciudad) o entrega en persona; notas. Si el cliente lo pide, sus datos quedan guardados solo en su navegador. El pedido sale por WhatsApp, o se copia si `whatsapp` está vacío.
+6. **Recibo**: número del pedido, los pasos que siguen y un tiquete con lo que pidió. «Ver tu último pedido» lo vuelve a abrir desde el carrito vacío.
+
+No hay pasarela de pago: el pago y la entrega se acuerdan por mensaje.
 
 ## Cómo buscan los clientes
 
@@ -101,7 +148,7 @@ El botón **Sintaxis** del catálogo muestra la lista completa, con ejemplos que
 
 En otros hostings estáticos (Cloudflare Pages, Vercel, GitHub Pages…) usa el mismo comando y la carpeta `dist/`. En un hosting de Node: `npm run build` y después `npm start`.
 
-**Nunca subas los CSV ni `data/cache/`**; el `.gitignore` ya los deja fuera del repositorio. Después de actualizar el inventario, sube `data/inventario.js`.
+**Nunca subas los CSV ni `data/cache/`**; el `.gitignore` ya los deja fuera del repositorio. Después de actualizar el inventario, sube `data/inventario.js` y `data/precios.js`.
 
 ## App instalable (PWA)
 
@@ -112,25 +159,39 @@ Publicada (https) o con `npm run dev`, la página se puede instalar:
 
 El service worker (`sw.js`) guarda una copia de la página y del inventario. Con internet siempre pide la versión más reciente, así que los cambios se ven en la siguiente visita. Sin conexión abre la última copia: el buscador y el carrito funcionan, y las imágenes de las cartas solo aparecen si el navegador ya las tenía guardadas. Al abrir `index.html` con doble clic nada de esto se activa.
 
-Para cambiar el color de los íconos edita `FONDO` y `TINTA` en `scripts/iconos.mjs` y corre `npm run iconos`.
+Los íconos de la app llevan el sello de la marca. Para volver a dibujarlos (por ejemplo, si cambia la paleta) edita `PALETA` en `scripts/iconos.mjs` y corre `npm run iconos`.
+
+## Identidad visual
+
+La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (estilo «grimorio nocturno»; esa carpeta no se publica):
+
+- **Sello**: anillo de astrolabio, puntos cardinales, marco biselado con proporción de carta y estrella de cuatro puntas. Se dibuja en código (`assets/js/magia.js`); el ícono de la pestaña es `assets/icons/sello.svg`.
+- **Cinco colores y ninguno más**: Midnight Arcane `#0B1D3A` (fondo), Sapphire Codex `#163A63`, Obsidian Slate `#2E2A28`, Grimoire Leather `#5B3A2B` y Aged Parchment `#E7DCCF` (el texto sobre fondos oscuros).
+- **Tipografías**: Cinzel para títulos, Cormorant Garamond para citas, Plus Jakarta Sans para la interfaz y JetBrains Mono para datos técnicos.
+- **Dos modos**: noche (por defecto) y pergamino, con el botón de sol y luna.
+- **Toque mágico**: un cielo estrellado que reacciona al puntero (constelaciones, luz de vela y estrellas fugaces; al tocarlo se encienden estrellas), el sello que se traza solo, un astrolabio que gira, una banda de cuero con costura y reflejos de luz en botones y cartas. Con «reducir movimiento» activado en el sistema, todo queda quieto.
 
 ## Archivos
 
 | Archivo | Qué es |
 |---|---|
 | `index.html` | Estructura de la página |
-| `assets/css/estilos.css` | Diseño, tema claro y oscuro, y adaptación a teléfono |
+| `assets/css/estilos.css` | Diseño con la identidad de la marca, modos noche y pergamino, y adaptación a teléfono |
 | `assets/js/config.js` | Ajustes de la tienda |
 | `assets/js/mtg-es.js` | Vocabulario de Magic en español: tipos, habilidades, colores, formatos y búsqueda por efecto |
 | `assets/js/busqueda.js` | Motor de búsqueda (tolerancia a errores, sintaxis, filtros) |
-| `assets/js/burbujas.js` | Burbujas, cintas y logo |
-| `assets/js/app.js` | Catálogo, ficha de carta, carrito, destacadas y ediciones |
+| `assets/js/magia.js` | Sello, astrolabio, cielos estrellados, cintas y efectos |
+| `assets/js/compra.js` | Piezas de la compra: selector de cantidad, carta que vuela al carrito, carta 3D de la ficha, inclinación de la vitrina, cifras que ruedan y código de barras del recibo |
+| `assets/js/app.js` | Catálogo, ficha de carta, carrito, finalizar pedido y recibo, destacadas y ediciones |
 | `assets/js/pwa.js` | Registra el service worker y muestra «Instalar app» |
-| `assets/icons/` | Íconos de la app (generados con `npm run iconos`) |
+| `assets/icons/` | Íconos de la app (generados con `npm run iconos`) y el sello de la pestaña (`sello.svg`) |
 | `manifest.webmanifest` | Nombre, colores e íconos de la app instalable |
 | `sw.js` | Service worker: copia de la página para usarla sin conexión |
 | `data/inventario.js` | Inventario generado (no editar a mano) |
+| `data/precios.js` | Precios de mercado y TRM más recientes (generado, no editar a mano) |
 | `scripts/construir_inventario.py` | Genera el inventario a partir de los CSV y Scryfall |
+| `scripts/actualizar_precios.mjs` | Trae los precios de Scryfall y la TRM, y escribe `data/precios.js` |
+| `.github/workflows/precios.yml` | Corre el script de precios todos los días en GitHub |
 | `package.json` | Comandos de npm (sin dependencias) |
 | `netlify.toml` | Configuración de Netlify: build, carpeta publicada y cabeceras |
 | `scripts/build.mjs` | Arma `dist/` y revisa que no falte nada |

@@ -1,5 +1,5 @@
 /* Arcane Codex — la tienda: catálogo, buscador, filtros, ficha de carta, carrito,
-   destacadas, ediciones y piezas visuales (paletas por color de maná, tema claro/oscuro). */
+   destacadas, ediciones y piezas visuales (sello, cielos estrellados, modos noche y pergamino). */
 (function () {
   "use strict"
 
@@ -8,6 +8,7 @@
   var D = window.AC_DATA
   var B = window.AC_BUSQUEDA
   var V = window.AC_VISUAL
+  var K = window.AC_COMPRA // piezas de la compra (assets/js/compra.js)
   var esc = V.esc
   var raiz = document.getElementById("raiz")
   function $(s, r) {
@@ -42,110 +43,64 @@
     }
   }
 
-  /* ============================================================ paletas */
-
-  var PALETAS = [
-    { id: "W", nombre: "Llanura", color: "blanco", accent: "#946000", frame: "#f1d27e", colors: ["#f2a900", "#e08e00", "#ffc23a", "#ffd76b", "#ffe9a8", "#fff6d6", "#f7b733", "#ffcf4d", "#c98200", "#ffdf8c", "#ff9f1c", "#fff1c1"] },
-    { id: "U", nombre: "Isla", color: "azul", accent: "#2233ff", frame: "#8d9cff", colors: ["#2f47ff", "#1a2cff", "#3d63ff", "#1e88ff", "#27b4f5", "#12d0ff", "#1fe3c0", "#41ef96", "#7f93ff", "#b5c3ff", "#dfe6ff", "#0f1fc4", "#5a46ff"] },
-    { id: "B", nombre: "Pantano", color: "negro", accent: "#6a22ff", frame: "#c3a8ff", colors: ["#6f3cff", "#4b1fd6", "#8f5bff", "#c04dff", "#ff4fd2", "#ff8ad9", "#3d6bff", "#b8a4ff", "#ead9ff", "#2a118f", "#ff6f91", "#7cd3ff"] },
-    { id: "R", nombre: "Montaña", color: "rojo", accent: "#e23d00", frame: "#ffb48c", colors: ["#ff5a1f", "#e23d00", "#ff7a00", "#ffa400", "#ffd23f", "#ff3d6e", "#ff8f6b", "#ffe08a", "#fff1cc", "#b52a00", "#ff5fa2", "#ffc2a1"] },
-    { id: "G", nombre: "Bosque", color: "verde", accent: "#00876a", frame: "#86dcc2", colors: ["#00a884", "#007a63", "#00c49a", "#25e0a7", "#7ef5c4", "#00b3c7", "#1f8fff", "#a8f0d8", "#d9fff1", "#00594a", "#5be37f", "#c6f86a"] },
-  ]
-  var paleta = PALETAS.filter(function (p) { return p.id === almacen.leer("ac-paleta", "U") })[0] || PALETAS[1]
-  var campos = []
-  var alCambiarPaleta = []
-
-  function aplicarPaleta(p, guardar) {
-    paleta = p
-    raiz.style.setProperty("--ac-accent", p.accent)
-    raiz.style.setProperty("--ac-frame", p.frame)
-    campos.forEach(function (f) { f.colores(p.colors) })
-    $$("[data-paletas] .ac-sw").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.id === p.id)) })
-    var meta = $('meta[name="theme-color"]')
-    if (meta) meta.content = p.accent
-    alCambiarPaleta.forEach(function (fn) { fn() })
-    if (guardar) almacen.guardar("ac-paleta", p.id)
-  }
-  $$("[data-paletas]").forEach(function (cont) {
-    cont.innerHTML = PALETAS.map(function (p) {
-      return '<button type="button" role="radio" class="ac-sw" data-id="' + p.id + '" aria-checked="false" aria-label="Paleta ' + p.nombre + " (" + p.color + ')" title="' + p.nombre + '" style="background:conic-gradient(' + [p.colors[1], p.colors[4], p.colors[6], p.colors[1]].join(",") + ')"></button>'
-    }).join("")
-    cont.addEventListener("click", function (e) {
-      var b = e.target.closest(".ac-sw")
-      if (b) aplicarPaleta(PALETAS.filter(function (p) { return p.id === b.dataset.id })[0], true)
-    })
-  })
-
   /* =============================================================== tema */
 
+  // Los dos modos de la marca: «noche» (la versión maestra, por defecto) y «pergamino»
+  var cielosTema = [] // cielos cuyo fondo cambia con el modo: sus estrellas cambian de tinta
+  function tintaCielo() {
+    return raiz.dataset.theme === "light" ? V.PALETA.zafiro : V.PALETA.pergamino
+  }
   function iconoTema(oscuro) {
     return oscuro
       ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8"/></svg>'
       : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>'
   }
-  var mqOscuro = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null
   function aplicarTema(t) {
-    raiz.dataset.theme = t
-    document.documentElement.style.colorScheme = t
-    document.body.style.background = t === "dark" ? "#060821" : "#ffffff"
+    var noche = t !== "light"
+    raiz.dataset.theme = noche ? "dark" : "light"
+    document.documentElement.style.colorScheme = noche ? "dark" : "light"
+    document.body.style.background = noche ? V.PALETA.noche : V.PALETA.pergamino
+    var meta = $('meta[name="theme-color"]')
+    if (meta) meta.content = noche ? V.PALETA.noche : V.PALETA.pergamino
     $$("[data-tema]").forEach(function (b) {
-      b.innerHTML = iconoTema(t === "dark")
-      b.setAttribute("aria-label", t === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro")
+      b.innerHTML = iconoTema(noche)
+      b.setAttribute("aria-label", noche ? "Cambiar a modo pergamino (claro)" : "Cambiar a modo noche (oscuro)")
     })
+    $$("[data-tema-nombre]").forEach(function (el) { el.textContent = noche ? "Modo noche" : "Modo pergamino" })
+    cielosTema.forEach(function (f) { f.tinta(tintaCielo()) })
   }
-  var temaElegido = almacen.leer("ac-tema", null)
-  aplicarTema(temaElegido || (mqOscuro && mqOscuro.matches ? "dark" : "light"))
-  if (mqOscuro && mqOscuro.addEventListener)
-    mqOscuro.addEventListener("change", function () {
-      if (!temaElegido) aplicarTema(mqOscuro.matches ? "dark" : "light")
-    })
+  aplicarTema(almacen.leer("ac-tema", "dark"))
   $$("[data-tema]").forEach(function (b) {
     b.addEventListener("click", function () {
-      temaElegido = raiz.dataset.theme === "dark" ? "light" : "dark"
-      almacen.guardar("ac-tema", temaElegido)
-      aplicarTema(temaElegido)
+      var t = raiz.dataset.theme === "dark" ? "light" : "dark"
+      almacen.guardar("ac-tema", t)
+      aplicarTema(t)
     })
   })
 
   /* ====================================================== piezas fijas */
 
+  // el sello de la marca, el astrolabio y las estrellas de cuatro puntas
   $$("[data-logo]").forEach(function (el) {
-    el.outerHTML = V.logo({
-      tam: +el.dataset.logo,
-      seguir: el.hasAttribute("data-seguir"),
-      color: el.hasAttribute("data-color"),
-      titulo: el.dataset.titulo,
-      hueco: el.dataset.hueco,
-    })
+    el.outerHTML = V.logo({ tam: +el.dataset.logo, titulo: el.dataset.titulo, vivo: el.hasAttribute("data-vivo"), clase: el.dataset.clase })
   })
-  function asterisco(t) {
-    return '<svg width="' + t + '" height="' + t + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/></svg>'
-  }
-  $$("[data-asterisco]").forEach(function (el) {
+  $$("[data-astrolabio]").forEach(function (el) {
+    el.outerHTML = V.astrolabio()
+  })
+  $$("[data-chispa]").forEach(function (el) {
     var b = document.createElement("button")
     b.type = "button"
-    b.className = "ac-ast"
+    b.className = "ac-chispa"
     b.tabIndex = -1
-    b.setAttribute("aria-label", "Girar")
-    b.innerHTML = asterisco(el.dataset.asterisco)
+    b.setAttribute("aria-label", "Girar la estrella")
+    b.innerHTML = V.chispa(+el.dataset.chispa || 24)
     var vueltas = 0
     b.addEventListener("click", function () {
       vueltas++
-      b.style.transform = "rotate(" + vueltas * 120 + "deg)"
+      b.style.transform = "rotate(" + vueltas * 90 + "deg)"
     })
     el.replaceWith(b)
   })
-  // gemas en la órbita del inicio
-  ;(function () {
-    var g = $("#orbitaGemas g")
-    if (!g) return
-    var html = '<circle cx="50" cy="1" r="1.4" fill="var(--mana-U)"/>'
-    for (var i = 0; i < 14; i++) {
-      var a = Math.PI * 0.62 + i * 0.075
-      html += '<circle cx="' + (50 + Math.cos(a) * 44).toFixed(2) + '" cy="' + (50 + Math.sin(a) * 44).toFixed(2) + '" r="' + (0.35 + (14 - i) * 0.06).toFixed(2) + '" fill="var(--mana-' + "WUBRG"[i % 5] + ')" opacity="' + (0.4 + (14 - i) / 28).toFixed(2) + '"/>'
-    }
-    g.insertAdjacentHTML("beforeend", html)
-  })()
 
   // cintas con texto
   $$('[data-cinta="texto"]').forEach(function (el) {
@@ -167,45 +122,30 @@
     })
   }
 
-  /* ========================================================== burbujas */
+  // banda de cuero: la luz de vela sigue al puntero
+  var banda = $("#banda")
+  if (banda && !V.reducido) {
+    banda.addEventListener("pointermove", function (e) {
+      var r = banda.getBoundingClientRect()
+      banda.style.setProperty("--lx", Math.round(e.clientX - r.left) + "px")
+      banda.style.setProperty("--ly", Math.round(e.clientY - r.top) + "px")
+    })
+  }
 
-  var FUENTE = getComputedStyle(raiz).getPropertyValue("--ac-display").trim() || "Poppins, sans-serif"
-  var shell = $("#shell")
-  var ancho = shell.clientWidth >= 640
-  var explotadas = 0
-  function alExplotar() {
-    explotadas++
-    $("#explotadas").textContent = explotadas + (explotadas === 1 ? " explotada" : " explotadas")
+  /* ============================================================ cielos */
+
+  // Cielos estrellados en canvas. Tocar el cielo del inicio o del pie enciende una estrella.
+  var encendidas = 0
+  function alEncender() {
+    encendidas++
+    $("#encendidas").textContent = "· " + encendidas + (encendidas === 1 ? " encendida" : " encendidas")
   }
-  function mascaraMarca() {
-    return { tipo: "texto", texto: "Arcane", fuente: FUENTE, ajuste: ancho ? 0.9 : 1.04, x: ancho ? -0.025 : -0.03, base: 0.8 }
-  }
-  function mascaraBanda() {
-    return { tipo: "logo", cx: ancho ? 0.5 : 0.66, cy: 0.5, tam: 0.92, barra: ancho }
-  }
-  var fMarca = new V.CampoBurbujas($("#marca"), { seed: 102, colores: paleta.colors, densidad: 2, escala: 0.4, mascara: mascaraMarca(), alExplotar: alExplotar })
-  var fBanda = new V.CampoBurbujas($("#banda"), { seed: 103, colores: paleta.colors, densidad: 2, escala: 0.42, mascara: mascaraBanda(), alExplotar: alExplotar })
-  campos.push(fMarca, fBanda)
-  $$('[data-cinta="burbujas"]').forEach(function (el, i) {
-    campos.push(new V.CampoBurbujas(el, { seed: 104 + i, colores: paleta.colors, densidad: 1.8, escala: 0.7, interactivo: false }))
+  cielosTema.push(new V.CampoEstelar($("#cielo"), { seed: 102, densidad: 1, tinta: tintaCielo(), eventos: $("#inicio"), fugaces: true, alEncender: alEncender }))
+  $$('[data-cinta="estrellas"]').forEach(function (el, i) {
+    new V.CampoEstelar(el, { seed: 104 + i, densidad: 2.2, interactivo: false })
   })
-  campos.push(new V.CampoBurbujas($("#bandaPie"), { seed: 106, colores: paleta.colors, densidad: 2, escala: 0.5, mascara: { tipo: "logo", cx: 0.52, cy: 0.88, tam: 1.9 }, alExplotar: alExplotar }))
-  campos.push(new V.CampoBurbujas($("#carritoCabeza"), { seed: 107, colores: paleta.colors, densidad: 1.6, escala: 0.6 }))
-
-  function ajustarAncho() {
-    $$("[data-solo-ancho]").forEach(function (el) { el.hidden = !ancho })
-    $$("[data-solo-angosto]").forEach(function (el) { el.hidden = ancho })
-  }
-  ajustarAncho()
-  if (typeof ResizeObserver === "function")
-    new ResizeObserver(function () {
-      var a = shell.clientWidth >= 640
-      if (a === ancho) return
-      ancho = a
-      fMarca.mascara(mascaraMarca())
-      fBanda.mascara(mascaraBanda())
-      ajustarAncho()
-    }).observe(shell)
+  new V.CampoEstelar($("#bandaPie"), { seed: 106, densidad: 1.3, fugaces: true, alEncender: alEncender })
+  new V.CampoEstelar($("#carritoCabeza"), { seed: 107, densidad: 1.6, interactivo: false })
 
   /* ========================================================= navegación */
 
@@ -244,7 +184,6 @@
     $$("[data-seccion]").forEach(function (s) { ioNav.observe(s) })
   }
 
-  aplicarPaleta(paleta, false)
   V.revelar()
 
   // imágenes que no cargan (íconos de ediciones muy nuevas, cartas sin imagen): se ocultan en vez de mostrarse rotas
@@ -281,22 +220,48 @@
       return function (v) { return "$" + Math.round(v).toLocaleString("es-CO") }
     }
   })()
+  // data/precios.js (scripts/actualizar_precios.mjs) trae precios de mercado más
+  // recientes y la TRM del día. Sus precios solo valen si son de este mismo inventario;
+  // si falta o es de otro, se usan los precios con los que se generó el inventario.
+  var PR = window.AC_PRECIOS || null
+  var preciosAlDia = !!(PR && PR.inventario === D.generado && PR.u && PR.u.length === P.length)
+  var TASA = (function () {
+    if ((CFG.moneda || "USD") === "USD") return { valor: 1 }
+    var fija = Number(CFG.tasaUSD)
+    if (CFG.tasaUSD !== "trm" && fija > 0) return { valor: fija }
+    if (PR && PR.tasa && PR.tasa.valor > 0) return PR.tasa
+    return { valor: Number(CFG.tasaRespaldo) || 4000 }
+  })()
+  var factorEstado = CFG.condiciones || {}
   function calcularPrecio(p) {
     var c = C[p.c], min = (CFG.minimos && CFG.minimos[c.r]) || 0, v = 0
     if (p.u != null) {
-      v = p.u * (CFG.moneda === "USD" ? 1 : CFG.tasaUSD || 1) * (CFG.margen || 1)
+      v = p.u * TASA.valor * (CFG.margen || 1)
       if (p.f !== "n") v *= CFG.recargoFoil || 1
+      var fe = Number(factorEstado[p.cd])
+      if (fe > 0) v *= fe
     }
     v = Math.max(v, min)
     if (CFG.redondeo) v = Math.ceil(v / CFG.redondeo - 1e-9) * CFG.redondeo
     return v
   }
   var porClave = {}
+  // porCarta: las versiones en stock de cada impresión (acabado, estado e idioma), como las ofrece la ficha
+  var porCarta = {}
   P.forEach(function (p, i) {
+    if (preciosAlDia && PR.u[i] != null) p.u = PR.u[i]
     p.k = C[p.c].id + "|" + p.f + "|" + p.cd + "|" + p.lg
     p.$ = calcularPrecio(p)
     porClave[p.k] = i
+    ;(porCarta[p.c] || (porCarta[p.c] = [])).push(i)
   })
+  var ORDEN_ACABADO = { n: 0, f: 1, e: 2 }, ORDEN_ESTADO = { NM: 0, LP: 1, MP: 2, HP: 3, DMG: 4 }
+  function ordenVersiones(a, b) {
+    var x = P[a], y = P[b]
+    return (ORDEN_ACABADO[x.f] - ORDEN_ACABADO[y.f]) || ((ORDEN_ESTADO[x.cd] || 9) - (ORDEN_ESTADO[y.cd] || 9)) ||
+      ((x.lg === "en" ? 0 : 1) - (y.lg === "en" ? 0 : 1)) || x.lg.localeCompare(y.lg) || x.$ - y.$
+  }
+  Object.keys(porCarta).forEach(function (c) { porCarta[c].sort(ordenVersiones) })
 
   B.iniciar(D, { precio: function (p) { return p.$ } })
 
@@ -339,7 +304,7 @@
     }).join("<hr>")
   }
   function marcador(c, tam) {
-    return '<div class="ac-ph" style="background:' + V.burbujasCss(V.hashStr(c.id), paleta.colors, 20, 40) + '"><span>' + esc(nombre(c)) + "</span></div>"
+    return '<div class="ac-ph" style="background:' + V.cieloCss(V.hashStr(c.id), { estrellas: 18 }) + '"><span>' + esc(nombre(c)) + "</span></div>"
   }
   function cantidadTxt(n) {
     return n + (n === 1 ? " copia" : " copias")
@@ -350,7 +315,10 @@
   var MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"]
   function fechaLarga(iso) {
     if (!iso) return ""
-    var d = new Date(iso)
+    // "AAAA-MM-DD" es un día del calendario: se lee en hora local (new Date() lo tomaría
+    // como medianoche UTC, que en Colombia todavía es el día anterior)
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+    var d = m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(iso)
     if (isNaN(d)) return iso
     return d.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })
   }
@@ -366,12 +334,27 @@
     if (p.f !== "n") foils += p.q
   })
   var nSets = Object.keys(SETS).length
-  $("#heroNumero").textContent = "#" + total
-  $("#navNumero").textContent = "#" + total
+  $("#heroNumero").textContent = total.toLocaleString("es-CO")
+  $("#navNumero").textContent = cartasTxt(total)
   $("#escenarioNumero").textContent = oracles.size
   $("#credito").textContent = "Arcane Codex · Inventario del " + fechaLarga(D.generado)
   $("#catalogoTotal").textContent = cartasTxt(total) + " en stock"
-  $("#catalogoFecha").textContent = "Actualizado " + fechaLarga(D.generado)
+  var fechaCat = $("#catalogoFecha")
+  fechaCat.textContent = "Precios del " + fechaLarga(preciosAlDia ? PR.fecha : D.generado)
+  if (TASA.fuente) {
+    // la licencia de los datos de la TRM (CC BY-SA 4.0) pide dar crédito a la fuente
+    var trmTxt
+    try {
+      trmTxt = new Intl.NumberFormat(CFG.locale || "es-CO", { style: "currency", currency: CFG.moneda, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(TASA.valor)
+    } catch (e) {
+      trmTxt = formato(TASA.valor)
+    }
+    fechaCat.textContent += " · TRM " + trmTxt
+    fechaCat.title = "TRM certificada por la Superintendencia Financiera de Colombia" +
+      (TASA.desde ? ", vigente del " + fechaLarga(TASA.desde) + " al " + fechaLarga(TASA.hasta || TASA.desde) : "")
+    var legal = $(".ac-legal")
+    if (legal) legal.textContent += " Los precios en pesos usan la TRM certificada por la Superintendencia Financiera de Colombia (datos.gov.co)."
+  }
   $("#copy").textContent = "© " + new Date().getFullYear() + " Arcane Codex"
   var stats = [
     [total, "Cartas en stock"],
@@ -398,7 +381,7 @@
       especiales: [], produce: [], bordes: [], marcos: [], anioMin: null, anioMax: null, stockMin: null,
     }
   }
-  var estado = { q: "", orden: "relevancia", panel: panelVacio(), res: [], analisis: null, mostrados: 0 }
+  var estado = { q: "", orden: "relevancia", panel: panelVacio(), res: [], grupos: [], analisis: null, mostrados: 0 }
   try {
     var qs = new URLSearchParams(location.search)
     if (qs.get("q")) estado.q = qs.get("q")
@@ -448,46 +431,99 @@
     r.sort(cmp)
   }
 
-  function etiquetas(p, c, donde) {
-    var t = []
-    if (p.f === "f") t.push('<span class="ac-tag ac-tag-foil">Foil</span>')
-    if (p.f === "e") t.push('<span class="ac-tag ac-tag-foil">Foil grabado</span>')
-    if (p.lg !== "en") t.push('<span class="ac-tag" title="' + esc(M.idiomas[p.lg] || p.lg) + '">' + esc(p.lg.toUpperCase()) + "</span>")
-    if (p.cd !== "NM") t.push('<span class="ac-tag" title="' + esc(M.condiciones[p.cd] || p.cd) + '">' + esc(p.cd) + "</span>")
-    if (donde === 2) t.push('<span class="ac-tag ac-tag-match">en el tipo</span>')
-    if (donde === 3) t.push('<span class="ac-tag ac-tag-match">en el texto</span>')
-    if (donde === 4) t.push('<span class="ac-tag ac-tag-match">por su efecto</span>')
-    return t.join("")
+  // Qué tan buscada es una carta, como en TOP DECK: cuánto se juega (puesto en EDHREC) y cuánto
+  // vale (USD). Pesa más lo que vale: una carta que todos tienen es popular, pero no codiciada.
+  // 3: de las más codiciadas · 2: muy buscada · 1: un aura tenue · 0: nada.
+  function brillo(c, usd) {
+    var codiciada = usd > 0 ? Math.min(1, Math.log10(usd + 1) / 2) : 0
+    var jugada = c.er > 0 ? Math.max(0, 1 - Math.log(c.er) / Math.log(30000)) : null
+    var s = jugada === null ? codiciada * 0.85 : 0.35 * jugada + 0.65 * codiciada
+    return s >= 0.78 ? 3 : s >= 0.6 ? 2 : s >= 0.45 ? 1 : 0
+  }
+  function unicos(lista) {
+    return lista.filter(function (v, k) { return lista.indexOf(v) === k })
+  }
+  var BOLSA = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>'
+
+  // El botón de la bolsa de una carta del catálogo: agrega la versión más barata que quede libre
+  function botonBolsa(items, n) {
+    var en = 0, libres = 0
+    items.forEach(function (i) {
+      var p = P[i], x = carrito[p.k] || 0
+      en += x
+      libres += Math.max(0, p.q - x)
+    })
+    return '<button type="button" class="ac-add" data-agregar-de="' + items.join(",") + '" data-en-carrito="' + (en > 0) + '"' + (libres <= 0 ? " disabled" : "") +
+      ' aria-label="Agregar ' + esc(n) + ' al carrito" title="' + (libres <= 0 ? "Ya tienes todas las copias en tu pedido" : "Agregar al carrito") + '">' +
+      BOLSA + (en ? "<span>" + en + "</span>" : "") + "</button>"
   }
 
-  function tarjeta(i, k) {
-    var p = P[i], c = C[p.c], n = nombre(c), sub = subnombre(c), src = imagen(c, "normal")
-    var enCarrito = carrito[p.k] || 0
-    var icono = iconoSet(c.s)
+  // Una impresión del catálogo con las versiones que pasan los filtros, como la vitrina de TOP DECK:
+  // precio «desde» si cuestan distinto, los estados e idiomas que hay y la bolsa para agregar rápido.
+  // Un clic en la carta abre la ficha para elegir la versión. Detrás, un aura según qué tan buscada es.
+  function tarjeta(g, k) {
+    var items = g.items, c = C[g.c], n = nombre(c), sub = subnombre(c), src = imagen(c, "normal"), icono = iconoSet(c.s)
+    var mejor = items[0], copias = 0, usd = 0
+    items.forEach(function (i) {
+      var p = P[i]
+      if (p.$ < P[mejor].$) mejor = i
+      copias += p.q
+      if (p.u > usd) usd = p.u
+    })
+    var precios = unicos(items.map(function (i) { return P[i].$ })).length
+    var foils = items.filter(function (i) { return P[i].f !== "n" }).length
+    var estados = unicos(items.map(function (i) { return P[i].cd }))
+    var idiomas = unicos(items.map(function (i) { return P[i].lg }))
+    var aura = brillo(c, usd), donde = g.d
     return (
       '<article class="ac-tile" style="animation-delay:' + (k % 12) * 28 + 'ms">' +
-      '<button type="button" class="ac-tile-img" data-ficha="' + i + '" data-foil="' + (p.f !== "n") + '" aria-label="Ver ficha de ' + esc(n) + '">' +
+      '<div class="ac-tile-arte">' + (aura ? '<span class="ac-aura" data-glow="' + aura + '" aria-hidden="true"></span>' : "") +
+      '<button type="button" class="ac-tile-img" data-ficha="' + mejor + '" data-foil="' + (foils === items.length) + '"' + (aura ? ' data-glow="' + aura + '"' : "") + ' aria-label="Ver ficha de ' + esc(n) + '">' +
       (src ? '<img src="' + src + '" alt="" loading="lazy" decoding="async" width="244" height="340">' : marcador(c)) +
-      "</button>" +
+      '<span class="ac-glare" aria-hidden="true"></span>' +
+      (foils ? '<span class="ac-tile-badges"><span class="ac-tag ac-tag-foil">' + (foils === items.length ? "Foil" : "También foil") + "</span></span>" : "") +
+      "</button></div>" +
       '<div class="ac-tile-body">' +
       '<div class="ac-tile-top"><span class="ac-set" title="' + esc(nombreSet(c.s)) + '">' + (icono ? '<img src="' + icono + '" alt="" loading="lazy">' : "") + "<span>" + esc(c.s) + " · " + esc(c.cn) + '</span></span><span class="ac-rar" data-r="' + c.r + '" title="' + M.rarezas[c.r] + '"></span></div>' +
-      '<h3 class="ac-tile-name"><button type="button" data-ficha="' + i + '">' + esc(n) + "</button></h3>" +
+      '<h3 class="ac-tile-name"><button type="button" data-ficha="' + mejor + '">' + esc(n) + "</button></h3>" +
       (sub ? '<p class="ac-tile-sub">' + esc(sub) + "</p>" : "") +
-      '<div class="ac-tags">' + etiquetas(p, c, estado.dondeDe ? estado.dondeDe[i] : 0) + "</div>" +
-      '<div class="ac-tile-foot"><span class="ac-price">' + formato(p.$) + '</span><span class="ac-stock">' + cantidadTxt(p.q) + "</span>" +
-      '<button type="button" class="ac-add" data-agregar="' + i + '" data-en-carrito="' + (enCarrito > 0) + '"' + (enCarrito >= p.q ? " disabled" : "") + ' aria-label="Agregar ' + esc(n) + ' al carrito">' + (enCarrito ? enCarrito + "/" + p.q : "+") + "</button></div>" +
+      (c.a ? '<p class="ac-tile-ilus" title="Ilustración de ' + esc(c.a) + '">Ilus. ' + esc(c.a) + "</p>" : "") +
+      '<div class="ac-tags">' +
+      estados.map(function (e) { return '<span class="ac-tag ac-tag-cd" title="' + esc(M.condiciones[e] || e) + '">' + esc(e) + "</span>" }).join("") +
+      idiomas.map(function (l) { return '<span class="ac-tag ac-tag-lg" title="' + esc(M.idiomas[l] || l) + '">' + esc(l.toUpperCase()) + "</span>" }).join("") +
+      (donde === 2 ? '<span class="ac-tag ac-tag-match">en el tipo</span>' : donde === 3 ? '<span class="ac-tag ac-tag-match">en el texto</span>' : donde === 4 ? '<span class="ac-tag ac-tag-match">por su efecto</span>' : "") +
+      "</div>" +
+      '<div class="ac-tile-foot"><span class="ac-price">' + (precios > 1 ? "<small>Desde</small>" : "") + formato(P[mejor].$) + '</span><span class="ac-stock">' + cantidadTxt(copias) + "</span>" +
+      botonBolsa(items, n) + "</div>" +
       "</div></article>"
     )
   }
 
+  // Junta las versiones de una misma impresión (acabado, estado, idioma) en una sola carta del
+  // catálogo. Cada grupo toma el lugar de su primer resultado: al ordenar por precio, el de su
+  // versión más barata (o la más cara, de mayor a menor).
+  function agrupar(r) {
+    var por = {}, lista = []
+    r.forEach(function (x) {
+      var c = P[x.i].c, g = por[c]
+      if (!g) {
+        g = por[c] = { c: c, items: [], d: x.d || 0 }
+        lista.push(g)
+      }
+      g.items.push(x.i)
+    })
+    lista.forEach(function (g) { g.items.sort(ordenVersiones) })
+    return lista
+  }
+
   function mostrarMas() {
-    var desde = estado.mostrados, hasta = Math.min(estado.res.length, desde + PAG)
+    var desde = estado.mostrados, hasta = Math.min(estado.grupos.length, desde + PAG)
     var html = ""
-    for (var k = desde; k < hasta; k++) html += tarjeta(estado.res[k].i, k)
+    for (var k = desde; k < hasta; k++) html += tarjeta(estado.grupos[k], k)
     grid.insertAdjacentHTML("beforeend", html)
     estado.mostrados = hasta
-    masBtn.hidden = hasta >= estado.res.length
-    masBtn.textContent = "Cargar más (" + (estado.res.length - hasta).toLocaleString("es-CO") + ")"
+    masBtn.hidden = hasta >= estado.grupos.length
+    masBtn.textContent = "Cargar más (" + (estado.grupos.length - hasta).toLocaleString("es-CO") + ")"
   }
 
   function buscar() {
@@ -496,17 +532,16 @@
     ordenar(r, a)
     estado.analisis = a
     estado.res = r
+    estado.grupos = agrupar(r)
     estado.mostrados = 0
-    estado.dondeDe = {}
-    r.forEach(function (x) { if (x.d) estado.dondeDe[x.i] = x.d })
     grid.innerHTML = ""
-    var copias = 0
+    var copias = 0, ng = estado.grupos.length
     r.forEach(function (x) { copias += P[x.i].q })
-    conteo.textContent = r.length
-      ? r.length.toLocaleString("es-CO") + (r.length === 1 ? " resultado" : " resultados") + " · " + cartasTxt(copias)
+    conteo.textContent = ng
+      ? cartasTxt(ng) + " · " + copias.toLocaleString("es-CO") + (copias === 1 ? " copia" : " copias")
       : "Sin resultados"
-    $("#verResultados").textContent = "Ver " + r.length.toLocaleString("es-CO") + " resultados"
-    interpretar(a, r)
+    $("#verResultados").textContent = "Ver " + cartasTxt(ng)
+    interpretar(a, estado.grupos)
     pintarActivos(a)
     if (r.length) {
       vacio.hidden = true
@@ -551,7 +586,7 @@
 
   function pintarVacio(a) {
     var g = a.grupos[0], texto = g && g.texto
-    var html = '<span data-asterisco-v></span><h3>No encontramos esa carta.</h3>'
+    var html = V.chispa(28) + '<h3>No encontramos esa carta.</h3>'
     var sug = texto ? B.sugerencias(texto, 5) : []
     if (sug.length) {
       html += "<p>¿Quisiste decir…?</p><div class=\"ac-filters\">" + sug.map(function (s) {
@@ -590,7 +625,7 @@
   if (typeof IntersectionObserver === "function") {
     new IntersectionObserver(
       function (es) {
-        if (es[0].isIntersecting && estado.mostrados < estado.res.length && estado.mostrados > 0) mostrarMas()
+        if (es[0].isIntersecting && estado.mostrados < estado.grupos.length && estado.mostrados > 0) mostrarMas()
       },
       { rootMargin: "700px 0px" },
     ).observe($("#centinela"))
@@ -1130,9 +1165,10 @@
     else carrito[k] = Math.max(0, Math.min(P[i].q, carrito[k] | 0)) || undefined
     if (!carrito[k]) delete carrito[k]
   })
-  function guardarCarrito() {
+  // quieto: el cambio vino de un selector de cantidad del carrito, que ya se actualizó solo
+  function guardarCarrito(quieto) {
     almacen.guardar("ac-carrito", carrito)
-    pintarCarrito()
+    pintarCarrito(quieto)
     refrescarBotones()
   }
   function itemsCarrito() {
@@ -1150,29 +1186,60 @@
     var claves = Object.keys(carrito).sort().map(function (k) { return k + "x" + carrito[k] }).join(",")
     return "#" + String(1000 + (V.hashStr(claves || "vacio") % 9000))
   }
-  function agregar(i, cant) {
+  function libresDe(i) {
+    return Math.max(0, P[i].q - (carrito[P[i].k] || 0))
+  }
+
+  // origen: el elemento (o rectángulo) de donde sale la carta volando hacia el carrito
+  function agregar(i, cant, origen) {
     var p = P[i], actual = carrito[p.k] || 0, nuevo = Math.min(p.q, actual + (cant || 1))
     if (nuevo === actual) {
       aviso("Ya tienes todas las copias disponibles (" + p.q + ").")
-      return
+      return false
     }
     carrito[p.k] = nuevo
+    K.volar(origen)
     guardarCarrito()
-    var cuenta = $$("[data-cuenta]")
-    cuenta.forEach(function (c) {
+    $$("[data-cuenta]").forEach(function (c) {
       c.classList.remove("ac-bump")
       void c.offsetWidth
       c.classList.add("ac-bump")
     })
-    aviso("Agregaste " + nombre(C[p.c]) + " al pedido.", "Ver pedido", abrirCarrito)
+    var n = nuevo - actual
+    aviso("«" + nombre(C[p.c]) + "»" + (n > 1 ? " ×" + n : "") + " ya está en tu pedido.", "Ver pedido", abrirCarrito)
     marcarPaso(2)
+    return true
   }
-  function fijarCantidad(i, n) {
+  function agregarDeGrupo(items, origen) {
+    var libres = items.filter(function (i) { return libresDe(i) > 0 })
+    if (!libres.length) {
+      aviso("Ya tienes todas las copias de esta carta en tu pedido.")
+      return
+    }
+    agregar(mejorProducto(libres), 1, origen)
+  }
+  function fijarCantidad(i, n, quieto) {
     var p = P[i]
     n = Math.max(0, Math.min(p.q, n))
     if (n) carrito[p.k] = n
     else delete carrito[p.k]
-    guardarCarrito()
+    guardarCarrito(quieto)
+  }
+  function quitar(i) {
+    var k = P[i].k, antes = carrito[k] || 0, orden = Object.keys(carrito)
+    if (!antes) return
+    fijarCantidad(i, 0)
+    aviso("Quitaste «" + nombre(C[P[i].c]) + "» del pedido.", "Deshacer", function () {
+      // vuelve a su lugar en la lista, sin tocar lo que haya cambiado mientras tanto
+      var nuevo = {}
+      orden.forEach(function (x) {
+        if (x === k) nuevo[x] = Math.min(P[i].q, antes)
+        else if (carrito[x]) nuevo[x] = carrito[x]
+      })
+      Object.keys(carrito).forEach(function (x) { if (!(x in nuevo)) nuevo[x] = carrito[x] })
+      carrito = nuevo
+      guardarCarrito()
+    })
   }
   function refrescarBotones() {
     $$("[data-agregar]").forEach(function (b) {
@@ -1180,6 +1247,21 @@
       b.dataset.enCarrito = String(n > 0)
       b.disabled = n >= p.q
       if (b.classList.contains("ac-add") && !b.dataset.texto) b.textContent = n ? n + "/" + p.q : "+"
+    })
+    $$("[data-agregar-de]").forEach(function (b) {
+      var en = 0, libres = 0
+      b.dataset.agregarDe.split(",").forEach(function (s) {
+        var p = P[+s], x = carrito[p.k] || 0
+        en += x
+        libres += Math.max(0, p.q - x)
+      })
+      b.dataset.enCarrito = String(en > 0)
+      b.disabled = libres <= 0
+      b.title = libres <= 0 ? "Ya tienes todas las copias en tu pedido" : "Agregar al carrito"
+      var cuenta = b.querySelector("span")
+      if (en && !cuenta) b.insertAdjacentHTML("beforeend", "<span>" + en + "</span>")
+      else if (en) cuenta.textContent = en
+      else if (cuenta) cuenta.remove()
     })
   }
 
@@ -1189,8 +1271,9 @@
   }
   var focoPrevio = null
   function abrirCarrito() {
-    // si la ficha está abierta, cede su lugar al pedido (el foco vuelve luego a donde estaba antes de la ficha)
+    // si la ficha o el pedido están abiertos, ceden su lugar (el foco vuelve luego a donde estaba antes)
     if (!ficha.hidden) ficha.hidden = true
+    else if (!checkout.hidden) checkout.hidden = true
     else focoPrevio = document.activeElement
     cajon.inert = false
     cajon.dataset.abierto = "true"
@@ -1213,54 +1296,150 @@
     cerrarPanel()
   })
 
-  function pintarCarrito() {
+  var PAPELERA = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M6.5 4.5V3h3v1.5M4 4.5l.7 8.6a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.6"/></svg>'
+  function detalleVersion(p) {
+    var c = C[p.c]
+    return [c.s.toUpperCase() + " #" + c.cn, M.acabados[p.f], p.cd, M.idiomas[p.lg] || p.lg].join(" · ")
+  }
+  // Una línea del pedido, como el morral de TOP DECK: la carta abre su ficha, el selector cuenta
+  // (en cero la quita) y la papelera la saca de una vez.
+  function lineaCarrito(x) {
+    var p = P[x.i], c = C[p.c], n = nombre(c), sub = subnombre(c)
+    return '<div class="ac-cart-item" data-linea="' + esc(p.k) + '">' +
+      (c.img ? '<img src="' + imagen(c, "small") + '" alt="" data-ficha="' + x.i + '" title="Ver ficha">' : "<span></span>") +
+      "<div><b>" + esc(n) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "<small>" + esc(detalleVersion(p)) + "</small>" +
+      '<div class="ac-cart-ctrl">' + K.cantidad({ id: "c:" + p.k, valor: x.n, min: 0, max: p.q, item: n }) +
+      '<button type="button" class="ac-quitar" data-quitar="' + x.i + '" aria-label="Quitar ' + esc(n) + ' del pedido" title="Quitar del pedido">' + PAPELERA + "</button></div></div>" +
+      '<span class="ac-price" data-linea-total>' + formato(p.$ * x.n) + "</span></div>"
+  }
+  function pintarCarrito(quieto) {
     var its = itemsCarrito(), r = resumenCarrito(), cont = $("#carritoLista")
     $$("[data-cuenta]").forEach(function (c) { c.textContent = r.n ? r.n : "" })
     $("#carritoCuenta").textContent = cartasTxt(r.n)
-    $("#carritoTotal").textContent = formato(r.t)
+    K.cifra($("#carritoTotal"), r.t, formato)
+    var gratis = envioGratisDesde(), env = $("#carritoEnvio")
+    env.hidden = !r.n || !gratis
+    if (gratis) env.textContent = r.t < gratis ? "Te faltan " + formato(gratis - r.t) + " para el envío gratis." : "Tu pedido viaja gratis."
     $("#carritoEnviar").disabled = !r.n
-    $("#carritoEnviar").textContent = CFG.whatsapp ? "Enviar pedido por WhatsApp" : "Copiar pedido para enviarlo"
-    $("#carritoCopiar").hidden = !CFG.whatsapp
-    if (!its.length) {
-      cont.innerHTML = '<div class="ac-drawer-vacio"><h3>Tu pedido está vacío.</h3><p>Busca una carta y toca “+” para agregarla.</p><a class="ac-btn ac-btn-solid" href="#catalogo" data-ir="catalogo" data-cerrar-carrito-link>Ir al catálogo</a></div>'
-    } else {
-      cont.innerHTML = its.map(function (x) {
-        var p = P[x.i], c = C[p.c]
-        var det = [c.s.toUpperCase() + " #" + c.cn, M.acabados[p.f], p.cd, (M.idiomas[p.lg] || p.lg)].join(" · ")
-        return '<div class="ac-cart-item">' +
-          (c.img ? '<img src="' + imagen(c, "small") + '" alt="" data-ficha="' + x.i + '">' : '<span></span>') +
-          "<div><b>" + esc(nombre(c)) + "</b><small>" + esc(subnombre(c)) + "</small><small>" + esc(det) + "</small></div>" +
-          '<div class="ac-cart-side"><span class="ac-price">' + formato(p.$ * x.n) + "</span>" +
-          '<div class="ac-qty"><button type="button" data-menos="' + x.i + '" aria-label="Quitar una">−</button><output>' + x.n + '</output><button type="button" data-mas="' + x.i + '" aria-label="Agregar una"' + (x.n >= p.q ? " disabled" : "") + ">+</button></div></div></div>"
-      }).join("")
+    $("#carritoCopiar").hidden = !r.n
+    $("#carritoVaciar").hidden = !r.n
+    if (!quieto) {
+      if (!its.length) {
+        var ult = ultimoPedido()
+        cont.innerHTML = '<div class="ac-drawer-vacio">' + V.chispa(26) + "<h3>Tu pedido está vacío.</h3><p>Busca una carta, elige su versión y agrégala con la bolsa.</p>" +
+          '<a class="ac-btn ac-btn-solid" href="#catalogo" data-ir="catalogo" data-cerrar-carrito-link>Ir al catálogo</a>' +
+          (ult ? '<button type="button" class="ac-linkbtn" data-ver-recibo>Ver tu último pedido (' + esc(ult.numero) + ")</button>" : "") + "</div>"
+      } else cont.innerHTML = its.map(lineaCarrito).join("")
     }
     pintarTarjeta()
   }
+  $("#carritoLista").addEventListener("ac-cantidad", function (e) {
+    var i = porClave[e.detail.id.slice(2)]
+    if (i === undefined) return
+    // en cero la línea se va, con la opción de deshacer
+    if (e.detail.valor <= 0) return quitar(i)
+    fijarCantidad(i, e.detail.valor, true)
+    var tot = e.target.closest(".ac-cart-item").querySelector("[data-linea-total]")
+    if (tot) tot.textContent = formato(P[i].$ * e.detail.valor)
+  })
   $("#carritoLista").addEventListener("click", function (e) {
-    var m = e.target.closest("[data-menos]"), mas = e.target.closest("[data-mas]")
-    if (m) fijarCantidad(+m.dataset.menos, (carrito[P[+m.dataset.menos].k] || 0) - 1)
-    if (mas) fijarCantidad(+mas.dataset.mas, (carrito[P[+mas.dataset.mas].k] || 0) + 1)
+    var q = e.target.closest("[data-quitar]")
+    if (q) return quitar(+q.dataset.quitar)
     if (e.target.closest("[data-cerrar-carrito-link]")) cerrarCarrito()
+    if (e.target.closest("[data-ver-recibo]")) {
+      cerrarCarrito()
+      abrirRecibo()
+    }
   })
   $("#carritoVaciar").addEventListener("click", function () {
     if (!Object.keys(carrito).length) return
+    var antes = carrito
     carrito = {}
     guardarCarrito()
-    aviso("Vaciaste el pedido.")
+    aviso("Vaciaste el pedido.", "Deshacer", function () {
+      carrito = antes
+      guardarCarrito()
+    })
+  })
+  $("#carritoEnviar").addEventListener("click", abrirCheckout)
+  $("#carritoCopiar").addEventListener("click", function () {
+    if (resumenCarrito().n) copiar(textoPedido(borrador(datosGuardados())))
   })
 
-  function textoPedido() {
-    var its = itemsCarrito(), r = resumenCarrito()
-    var nombreCliente = $("#pedNombre").value.trim(), nota = $("#pedNota").value.trim()
-    var lineas = ["¡Hola! Quiero hacer este pedido en " + (CFG.tienda || "Arcane Codex") + " (" + numeroPedido() + "):", ""]
-    its.forEach(function (x) {
-      var p = P[x.i], c = C[p.c], n = nombre(c), sub = subnombre(c)
-      lineas.push(x.n + "× " + n + (sub ? " (" + sub + ")" : "") + " — " + c.s.toUpperCase() + " #" + c.cn + " · " + M.acabados[p.f] + " · " + p.cd + " · " + p.lg.toUpperCase() + " — " + formato(p.$ * x.n))
+  /* ------------------------------------------------------ el pedido */
+
+  // Entregas (config.js → entrega): envío con costo fijo o por confirmar, y entrega en persona
+  var ENTREGA = CFG.entrega || {}
+  var hayPersonal = ENTREGA.personal !== ""
+  function envioGratisDesde() {
+    var g = ENTREGA.envio && Number(ENTREGA.envio.gratisDesde)
+    return g > 0 ? g : 0
+  }
+  // null = el costo se confirma por mensaje
+  function costoEntrega(metodo, subtotal) {
+    if (metodo !== "envio") return 0
+    var gratis = envioGratisDesde()
+    if (gratis && subtotal >= gratis) return 0
+    var c = ENTREGA.envio ? ENTREGA.envio.costo : null
+    return c == null || c === "" || isNaN(Number(c)) ? null : Number(c)
+  }
+  function textoEntrega(costo) {
+    return costo == null ? "Por confirmar" : costo ? formato(costo) : "Gratis"
+  }
+
+  function datosGuardados() {
+    return almacen.leer("ac-cliente", null)
+  }
+  function ultimoPedido() {
+    var p = almacen.leer("ac-ultimo-pedido", null)
+    return p && typeof p.numero === "string" && Array.isArray(p.lineas) ? p : null
+  }
+  function lineasPedido() {
+    return itemsCarrito().map(function (x) {
+      var p = P[x.i], c = C[p.c]
+      return {
+        k: p.k, n: x.n, precio: p.$, nombre: nombre(c), sub: subnombre(c), img: c.img ? imagen(c, "small") : "",
+        det: c.s.toUpperCase() + " #" + c.cn + " · " + M.acabados[p.f] + " · " + p.cd + " · " + p.lg.toUpperCase(),
+      }
     })
-    lineas.push("", "Total: " + formato(r.t) + " (" + cartasTxt(r.n) + ")")
-    if (nombreCliente) lineas.push("Nombre: " + nombreCliente)
-    if (nota) lineas.push("Nota: " + nota)
+  }
+  // El pedido como queda escrito: el carrito de ahora y, si los hay, los datos del cliente y la entrega
+  function borrador(datos) {
+    var r = resumenCarrito(), e0, e = null
+    datos = datos || {}
+    e0 = datos.entrega
+    if (e0 && e0.metodo) {
+      e = { metodo: e0.metodo, direccion: e0.direccion || "", ciudad: e0.ciudad || "", costo: e0.costo !== undefined ? e0.costo : costoEntrega(e0.metodo, r.t) }
+    }
+    return {
+      numero: numeroPedido(), fecha: new Date().toISOString(), lineas: lineasPedido(), subtotal: r.t, copias: r.n,
+      cliente: datos.cliente || null, entrega: e, notas: datos.notas || "",
+    }
+  }
+  function textoPedido(ped) {
+    var lineas = ["¡Hola! Quiero hacer este pedido en " + (CFG.tienda || "Arcane Codex") + " (" + ped.numero + "):", ""]
+    ped.lineas.forEach(function (l) {
+      lineas.push(l.n + "× " + l.nombre + (l.sub ? " (" + l.sub + ")" : "") + " — " + l.det + " — " + formato(l.precio * l.n))
+    })
+    lineas.push("", "Subtotal: " + formato(ped.subtotal) + " (" + cartasTxt(ped.copias) + ")")
+    var e = ped.entrega
+    if (e && e.metodo) {
+      lineas.push("Entrega: " + (e.metodo === "envio" ? "envío a domicilio" + (e.direccion ? " — " + e.direccion + (e.ciudad ? ", " + e.ciudad : "") : "") : "en persona") +
+        (e.metodo === "envio" ? " (" + (e.costo == null ? "costo por confirmar" : e.costo ? formato(e.costo) : "gratis") + ")" : ""))
+      lineas.push("Total: " + formato(ped.subtotal + (e.costo || 0)) + (e.costo == null ? " + envío" : ""))
+    }
+    var cl = ped.cliente
+    if (cl && (cl.nombre || cl.celular)) {
+      lineas.push("")
+      if (cl.nombre) lineas.push("Nombre: " + cl.nombre)
+      if (cl.celular) lineas.push("Celular: " + cl.celular)
+      if (cl.correo) lineas.push("Correo: " + cl.correo)
+    }
+    if (ped.notas) lineas.push("Notas: " + ped.notas)
     return lineas.join("\n")
+  }
+  function abrirWhatsApp(txt) {
+    window.open("https://wa.me/" + String(CFG.whatsapp).replace(/\D/g, "") + "?text=" + encodeURIComponent(txt), "_blank", "noopener")
   }
   function copiar(txt, msg) {
     function ok() { aviso(msg || "Pedido copiado. Pégalo en el chat de la tienda.") }
@@ -1282,63 +1461,288 @@
       ta.remove()
     }
   }
-  function enviarPedido() {
-    var r = resumenCarrito()
-    if (!r.n) {
-      aviso("Tu pedido está vacío: agrega cartas desde el catálogo.")
-      return false
-    }
-    var txt = textoPedido()
-    if (CFG.whatsapp) {
-      window.open("https://wa.me/" + String(CFG.whatsapp).replace(/\D/g, "") + "?text=" + encodeURIComponent(txt), "_blank", "noopener")
-    } else {
-      copiar(txt)
-    }
-    marcarPaso(3)
-    return true
-  }
   function encargar(texto) {
     var msg = "¡Hola! Busco la carta “" + texto + "”. ¿Me la pueden conseguir?"
-    if (CFG.whatsapp) window.open("https://wa.me/" + String(CFG.whatsapp).replace(/\D/g, "") + "?text=" + encodeURIComponent(msg), "_blank", "noopener")
+    if (CFG.whatsapp) abrirWhatsApp(msg)
     else copiar(msg, "Mensaje copiado. Envíalo a la tienda para que te la consigan.")
   }
-  $("#carritoEnviar").addEventListener("click", enviarPedido)
-  $("#carritoCopiar").addEventListener("click", function () {
-    if (resumenCarrito().n) copiar(textoPedido())
+
+  /* ----------------------------------------- finalizar pedido y recibo */
+
+  // Como el pago de TOP DECK, pero sin pasarela: tus datos y la entrega, el resumen al lado y el
+  // pedido sale escrito por WhatsApp (o copiado). Después, el recibo con su número y lo que sigue.
+  var checkout = $("#checkout"), checkoutCaja = $("#checkoutCaja"), reciboActual = null
+  var CERRAR = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>'
+  var CAMION = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h11v9h-11zM13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>'
+  var PUNTO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M12 7.2l1.2 2.6 2.6 1.2-2.6 1.2L12 14.8l-1.2-2.6L8.2 11l2.6-1.2z"/></svg>'
+  var CHAT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5l1.3-3.9A8 8 0 1 1 8.4 18.7z"/></svg>'
+  var VISTO = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>'
+
+  function abrirModal(m) {
+    if (cajon.dataset.abierto === "true") {
+      // el carrito cede su lugar; el foco volverá a donde estaba antes de abrirlo
+      cajon.dataset.abierto = "false"
+      cajon.inert = true
+    } else if (!ficha.hidden) ficha.hidden = true
+    else if (m.hidden) focoPrevio = document.activeElement
+    m.hidden = false
+    velo.hidden = false
+    bloquearScroll(true)
+  }
+  function abrirCheckout() {
+    if (!resumenCarrito().n) {
+      aviso("Tu pedido está vacío: agrega cartas desde el catálogo.")
+      return
+    }
+    pintarCheckout()
+    abrirModal(checkout)
+    checkoutCaja.scrollTop = 0
+    setTimeout(function () {
+      var f = $("[name=nombre]", checkoutCaja)
+      if (f && !f.value) f.focus()
+      else $(".ac-modal-close", checkoutCaja).focus()
+    }, 60)
+  }
+  function abrirRecibo() {
+    var ped = ultimoPedido()
+    if (!ped) return
+    pintarRecibo(ped)
+    abrirModal(checkout)
+    checkoutCaja.scrollTop = 0
+    setTimeout(function () { $(".ac-modal-close", checkoutCaja).focus() }, 60)
+  }
+  function cerrarCheckout() {
+    if (checkout.hidden) return
+    checkout.hidden = true
+    velo.hidden = true
+    bloquearScroll(false)
+    if (focoPrevio && focoPrevio.focus) focoPrevio.focus()
+  }
+
+  function campo(nom, etiqueta, valor, o) {
+    var id = "co-" + nom, extra = ' aria-describedby="' + id + '-error"' + (o.max ? ' maxlength="' + o.max + '"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "")
+    var control = o.area
+      ? '<textarea class="ac-field ac-area" id="' + id + '" name="' + nom + '"' + extra + ">" + esc(valor || "") + "</textarea>"
+      : '<input class="ac-field" id="' + id + '" name="' + nom + '" type="' + (o.tipo || "text") + '"' + (o.modo ? ' inputmode="' + o.modo + '"' : "") +
+        (o.auto ? ' autocomplete="' + o.auto + '"' : "") + (o.req ? " required" : "") + extra + ' value="' + esc(valor || "") + '">'
+    return '<div class="ac-campo"><label for="' + id + '">' + esc(etiqueta) + (o.opcional ? " <i>(opcional)</i>" : "") + "</label>" + control +
+      '<small class="ac-campo-error" id="' + id + '-error"></small></div>'
+  }
+  function metodoHTML(valor, actual, ico, titulo, nota) {
+    return '<label class="ac-metodo"><input type="radio" name="entrega" value="' + valor + '"' + (valor === actual ? " checked" : "") + ">" +
+      '<span class="ac-metodo-ico">' + ico + "</span><span><b>" + esc(titulo) + "</b><small>" + esc(nota) + "</small></span></label>"
+  }
+  function notaEnvio() {
+    var c = ENTREGA.envio ? ENTREGA.envio.costo : null, gratis = envioGratisDesde()
+    return (c == null || c === "" || isNaN(Number(c)) ? "Costo por confirmar" : formato(Number(c))) + (gratis ? " · gratis desde " + formato(gratis) : "")
+  }
+  function resumenHTML(metodo) {
+    var r = resumenCarrito(), costo = costoEntrega(metodo, r.t)
+    return '<div class="ac-co-side-head"><h3>Tu pedido</h3><button type="button" class="ac-linkbtn" data-editar-pedido>Editar</button></div>' +
+      '<ul class="ac-co-lineas">' + lineasPedido().map(function (l) {
+        return "<li>" + (l.img ? '<img src="' + l.img + '" alt="" loading="lazy">' : "<span></span>") +
+          "<span><b>" + esc(l.nombre) + "</b><small>" + l.n + " × " + formato(l.precio) + " · " + esc(l.det) + '</small></span><span class="ac-price">' + formato(l.precio * l.n) + "</span></li>"
+      }).join("") + "</ul>" +
+      '<dl class="ac-co-cuentas"><div><dt>Subtotal</dt><dd>' + formato(r.t) + "</dd></div>" +
+      "<div><dt>Entrega</dt><dd data-co-entrega>" + textoEntrega(costo) + "</dd></div>" +
+      '<div class="ac-co-total"><dt>Total</dt><dd data-co-total>' + formato(r.t + (costo || 0)) + (costo == null ? "<small> + envío</small>" : "") + "</dd></div></dl>" +
+      '<p class="ac-msg" id="checkoutMsg" role="alert"></p>' +
+      '<button type="submit" class="ac-btn ac-btn-solid ac-co-enviar">' + (CFG.whatsapp ? CHAT + "Enviar pedido por WhatsApp" : "Copiar pedido para enviarlo") + "</button>" +
+      '<p class="ac-co-nota">' + (CFG.whatsapp ? "Se abre WhatsApp con tu pedido escrito: solo tienes que enviarlo." : "Copiamos tu pedido para que lo pegues en el chat de la tienda.") +
+      " Los precios y la disponibilidad se confirman al responderte.</p>"
+  }
+  function pintarCheckout() {
+    var d = datosGuardados() || {}, cl = d.cliente || {}, en = d.entrega || {}
+    var metodo = en.metodo === "personal" && hayPersonal ? "personal" : "envio"
+    checkoutCaja.innerHTML =
+      '<button type="button" class="ac-icon ac-modal-close" data-cerrar-checkout aria-label="Cerrar">' + CERRAR + "</button>" +
+      '<form class="ac-co" id="formCheckout" novalidate>' +
+      '<header class="ac-co-head"><span class="ac-label">Pedido ' + esc(numeroPedido()) + '</span><h2 id="checkoutTitulo">Finaliza tu pedido</h2>' +
+      '<p class="ac-lede">Dinos quién eres y cómo te lo entregamos. Te respondemos ' + (CFG.whatsapp ? "por WhatsApp" : "por mensaje") +
+      " para confirmar disponibilidad, pago y entrega: todavía no pagas nada.</p></header>" +
+      '<div class="ac-co-grid"><div class="ac-co-main">' +
+      '<fieldset class="ac-co-set"><legend>Tus datos</legend>' +
+      campo("nombre", "Nombre", cl.nombre, { req: true, auto: "name", max: 60 }) +
+      '<div class="ac-co-2">' + campo("celular", "Celular (WhatsApp)", cl.celular, { req: true, auto: "tel", tipo: "tel", modo: "tel", max: 20 }) +
+      campo("correo", "Correo", cl.correo, { auto: "email", tipo: "email", max: 80, opcional: true }) + "</div></fieldset>" +
+      '<fieldset class="ac-co-set"><legend>Entrega</legend><div class="ac-metodos">' +
+      metodoHTML("envio", metodo, CAMION, "Envío a domicilio", notaEnvio()) +
+      (hayPersonal ? metodoHTML("personal", metodo, PUNTO, "Entrega en persona", ENTREGA.personal || "Acordamos el punto y la hora.") : "") + "</div>" +
+      '<div class="ac-co-2" data-solo-envio' + (metodo === "envio" ? "" : " hidden") + ">" +
+      campo("direccion", "Dirección", en.direccion, { auto: "street-address", max: 120 }) +
+      campo("ciudad", "Ciudad", en.ciudad, { auto: "address-level2", max: 60 }) + "</div>" +
+      campo("notas", "Notas", "", { area: true, max: 300, opcional: true, ph: "Barrio, torre y apartamento, horario…" }) +
+      '<label class="ac-co-recordar"><input type="checkbox" name="recordar"' + (d.recordar === false ? "" : " checked") + "> Recordar mis datos en este equipo</label>" +
+      "</fieldset></div>" +
+      '<aside class="ac-co-side" aria-label="Resumen del pedido">' + resumenHTML(metodo) + "</aside>" +
+      "</div></form>"
+  }
+
+  function rutaHTML(ped) {
+    var whats = ped.canal === "whatsapp", persona = ped.entrega && ped.entrega.metodo === "personal"
+    var pasos = ["Pedido armado", whats ? "Lo envías por WhatsApp" : "Nos lo envías", "Confirmamos y pagas", persona ? "Entrega en persona" : "Envío a tu casa"]
+    return '<ol class="ac-ruta" aria-label="Cómo sigue tu pedido">' + pasos.map(function (t, k) {
+      return "<li" + (k === 0 ? ' data-hecho="true"' : "") + (k === 1 ? ' aria-current="step"' : "") + '><span class="ac-ruta-nodo" aria-hidden="true">' + (k === 0 ? VISTO : k + 1) + "</span><span>" + esc(t) + "</span></li>"
+    }).join("") + "</ol>"
+  }
+  function pintarRecibo(ped) {
+    reciboActual = ped
+    var e = ped.entrega || {}, cl = ped.cliente || {}, whats = ped.canal === "whatsapp"
+    var f = new Date(ped.fecha), cuando = isNaN(f) ? "" : f.toLocaleString("es-CO", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
+    var fila = function (t, v, fuerte) { return "<div" + (fuerte ? ' class="ac-recibo-total"' : "") + "><dt>" + esc(t) + "</dt><dd>" + v + "</dd></div>" }
+    checkoutCaja.innerHTML =
+      '<button type="button" class="ac-icon ac-modal-close" data-cerrar-checkout aria-label="Cerrar">' + CERRAR + "</button>" +
+      '<div class="ac-co ac-co-recibo">' +
+      '<header class="ac-co-head"><span class="ac-label">Pedido ' + esc(ped.numero) + '</span><h2 id="checkoutTitulo" tabindex="-1">' + (whats ? "Tu pedido está listo" : "Tu pedido está copiado") + "</h2>" +
+      '<p class="ac-lede">' + (whats ? "Lo escribimos en WhatsApp: solo falta que lo envíes. Si no se abrió, usa el botón de abajo." : "Pégalo en el chat de la tienda y te respondemos para confirmar.") + "</p></header>" +
+      rutaHTML(ped) +
+      '<div class="ac-recibo-papel"><section class="ac-recibo" aria-label="Recibo del pedido">' +
+      '<span class="ac-recibo-sello" aria-hidden="true">' + V.logo({ tam: 64 }) + "</span>" +
+      '<p class="ac-recibo-marca">' + esc(CFG.tienda || "Arcane Codex") + "</p>" +
+      '<p class="ac-recibo-meta">Pedido ' + esc(ped.numero) + (cuando ? " · " + esc(cuando) : "") + (cl.nombre ? "<br>Para " + esc(cl.nombre) + (cl.celular ? " · " + esc(cl.celular) : "") : "") + "</p>" +
+      "<h3>Qué pediste</h3>" +
+      '<ul class="ac-recibo-lineas">' + ped.lineas.map(function (l) {
+        return "<li>" + (l.img ? '<img src="' + esc(l.img) + '" alt="" loading="lazy">' : "<span></span>") + "<span><b>" + esc(l.nombre) + "</b><small>" + l.n + " × " + formato(l.precio) + " · " + esc(l.det) + "</small></span><span>" + formato(l.precio * l.n) + "</span></li>"
+      }).join("") + "</ul>" +
+      '<dl class="ac-recibo-cuentas">' + fila("Subtotal", formato(ped.subtotal)) +
+      (e.metodo ? fila("Entrega", textoEntrega(e.costo)) : "") +
+      fila("Total", formato(ped.subtotal + (e.costo || 0)) + (e.metodo && e.costo == null ? " + envío" : ""), true) + "</dl>" +
+      (e.metodo ? '<p class="ac-recibo-entrega">' + (e.metodo === "envio" ? "Envío a domicilio" + (e.direccion ? " · " + esc(e.direccion) + (e.ciudad ? ", " + esc(e.ciudad) : "") : "") : "Entrega en persona") + "</p>" : "") +
+      '<div class="ac-recibo-pie">' + K.barras(ped.numero.replace("#", "AC")) + "<span>" + esc(ped.numero) + "</span></div>" +
+      "</section></div>" +
+      '<div class="ac-co-acciones">' + (whats && CFG.whatsapp ? '<button type="button" class="ac-btn ac-btn-solid" data-reenviar>' + CHAT + "Abrir WhatsApp otra vez</button>" : "") +
+      '<button type="button" class="ac-btn ac-btn-line" data-copiar-recibo>Copiar pedido</button>' +
+      '<button type="button" class="ac-btn ac-btn-line" data-cerrar-checkout>Seguir comprando</button></div>' +
+      "</div>"
+  }
+
+  function enviarCheckout(f) {
+    var val = function (n) { return ((f.elements[n] && f.elements[n].value) || "").trim() }
+    var marcado = f.querySelector("[name=entrega]:checked"), metodo = marcado ? marcado.value : "envio"
+    var errores = []
+    function revisar(nom, txt) {
+      var el = f.elements[nom], s = $("#co-" + nom + "-error", f)
+      if (!el) return
+      if (txt) {
+        el.setAttribute("aria-invalid", "true")
+        errores.push(el)
+      } else el.removeAttribute("aria-invalid")
+      if (s) s.textContent = txt || ""
+    }
+    revisar("nombre", val("nombre") ? "" : "Escribe tu nombre.")
+    revisar("celular", val("celular").replace(/\D/g, "").length >= 7 ? "" : "Escribe un celular de al menos 7 números.")
+    revisar("correo", !val("correo") || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val("correo")) ? "" : "Revisa el correo, o déjalo vacío.")
+    revisar("direccion", metodo !== "envio" || val("direccion") ? "" : "Escribe la dirección de entrega.")
+    revisar("ciudad", metodo !== "envio" || val("ciudad") ? "" : "Escribe la ciudad.")
+    var msg = $("#checkoutMsg", f)
+    if (errores.length) {
+      msg.dataset.s = "error"
+      msg.textContent = errores.length === 1 ? "Falta un dato para enviar el pedido." : "Faltan " + errores.length + " datos para enviar el pedido."
+      errores[0].focus()
+      return
+    }
+    var r = resumenCarrito()
+    if (!r.n) {
+      msg.dataset.s = "error"
+      msg.textContent = "Tu pedido está vacío: agrega cartas desde el catálogo."
+      return
+    }
+    var datos = {
+      cliente: { nombre: val("nombre"), celular: val("celular"), correo: val("correo") },
+      entrega: { metodo: metodo, direccion: metodo === "envio" ? val("direccion") : "", ciudad: metodo === "envio" ? val("ciudad") : "", costo: costoEntrega(metodo, r.t) },
+      notas: val("notas"),
+    }
+    var ped = borrador(datos)
+    ped.canal = CFG.whatsapp ? "whatsapp" : "copiado"
+    var txt = textoPedido(ped)
+    if (CFG.whatsapp) abrirWhatsApp(txt)
+    else copiar(txt)
+    var recordar = f.elements.recordar && f.elements.recordar.checked
+    // los datos personales se quedan solo en este equipo, y solo si el cliente lo pidió
+    almacen.guardar("ac-cliente", recordar
+      ? { cliente: datos.cliente, entrega: { metodo: metodo, direccion: datos.entrega.direccion, ciudad: datos.entrega.ciudad }, recordar: true }
+      : { recordar: false })
+    var guardado = JSON.parse(JSON.stringify(ped))
+    if (!recordar) {
+      guardado.cliente = null
+      guardado.notas = ""
+      if (guardado.entrega) guardado.entrega.direccion = guardado.entrega.ciudad = ""
+    }
+    almacen.guardar("ac-ultimo-pedido", guardado)
+    carrito = {}
+    guardarCarrito()
+    marcarPaso(3)
+    var aviso3 = $("#pedMsg")
+    aviso3.dataset.s = "ok"
+    aviso3.textContent = (CFG.whatsapp ? "Abrimos WhatsApp con tu pedido " : "Copiamos tu pedido ") + ped.numero + ". ¡Gracias!"
+    tarjetaEl.classList.remove("ac-printed")
+    void tarjetaEl.offsetWidth
+    tarjetaEl.classList.add("ac-printed")
+    pintarRecibo(ped)
+    checkoutCaja.scrollTop = 0
+    var t = $("#checkoutTitulo", checkoutCaja)
+    if (t) t.focus()
+  }
+  checkoutCaja.addEventListener("submit", function (e) {
+    e.preventDefault()
+    enviarCheckout(e.target)
+  })
+  function limpiarError(el) {
+    if (!el) return
+    el.removeAttribute("aria-invalid")
+    var s = $("#" + el.id + "-error", checkoutCaja)
+    if (s) s.textContent = ""
+  }
+  // el aviso de «faltan N datos» se pone al día mientras se corrigen
+  function recontarErrores() {
+    var msg = $("#checkoutMsg", checkoutCaja)
+    if (!msg || msg.dataset.s !== "error") return
+    var n = $$("[aria-invalid='true']", checkoutCaja).length
+    msg.textContent = !n ? "" : n === 1 ? "Falta un dato para enviar el pedido." : "Faltan " + n + " datos para enviar el pedido."
+    if (!n) delete msg.dataset.s
+  }
+  checkoutCaja.addEventListener("change", function (e) {
+    if (e.target.name !== "entrega") return
+    var envio = e.target.value === "envio", bloque = $("[data-solo-envio]", checkoutCaja)
+    if (bloque) bloque.hidden = !envio
+    if (!envio) $$("[name=direccion], [name=ciudad]", checkoutCaja).forEach(limpiarError)
+    recontarErrores()
+    var r = resumenCarrito(), costo = costoEntrega(e.target.value, r.t)
+    $("[data-co-entrega]", checkoutCaja).textContent = textoEntrega(costo)
+    $("[data-co-total]", checkoutCaja).innerHTML = formato(r.t + (costo || 0)) + (costo == null ? "<small> + envío</small>" : "")
+  })
+  checkoutCaja.addEventListener("input", function (e) {
+    if (e.target.getAttribute("aria-invalid") !== "true") return
+    limpiarError(e.target)
+    recontarErrores()
+  })
+  checkoutCaja.addEventListener("click", function (e) {
+    if (e.target.closest("[data-cerrar-checkout]")) return cerrarCheckout()
+    if (e.target.closest("[data-editar-pedido]")) {
+      cerrarCheckout()
+      abrirCarrito()
+      return
+    }
+    if (e.target.closest("[data-reenviar]") && reciboActual) return abrirWhatsApp(textoPedido(reciboActual))
+    if (e.target.closest("[data-copiar-recibo]") && reciboActual) copiar(textoPedido(reciboActual))
+  })
+  checkout.addEventListener("click", function (e) {
+    if (e.target === checkout) cerrarCheckout()
   })
 
   /* ----------------------------------------------- tarjeta del pedido */
 
   var tarjetaEl = $("#tarjeta")
   function pintarTarjeta() {
-    var r = resumenCarrito(), nom = $("#pedNombre").value.trim()
+    var r = resumenCarrito(), d = datosGuardados(), nom = (d && d.cliente && d.cliente.nombre) || ""
     $("#tarjetaNombre").textContent = nom || "Tu nombre"
     $("#tarjetaDetalle").textContent = cartasTxt(r.n)
     $("#tarjetaTotal").textContent = formato(r.t)
     $("#tarjetaNumero").textContent = "Pedido " + numeroPedido()
     $("#pedidoMeta").textContent = "Pedido " + numeroPedido()
-    $("#tarjetaFondo").style.background = V.burbujasCss(V.hashStr(nom + numeroPedido()) || 102, paleta.colors, 46, 60)
-    $("#pedEnviar").textContent = CFG.whatsapp ? "Enviar por WhatsApp" : "Copiar pedido"
+    $("#tarjetaFondo").style.background = V.cieloCss(V.hashStr(nom + numeroPedido()) || 102, { estrellas: 46 })
     $("#pedidoCanal").textContent = CFG.whatsapp ? "Pago y entrega por WhatsApp" : "Pago y entrega por mensaje"
   }
-  alCambiarPaleta.push(pintarTarjeta)
-  $("#pedNombre").addEventListener("input", pintarTarjeta)
-  $("#formPedido").addEventListener("submit", function (e) {
-    e.preventDefault()
-    var msg = $("#pedMsg")
-    if (!resumenCarrito().n) {
-      msg.dataset.s = "error"
-      msg.textContent = "Tu pedido está vacío: agrega cartas desde el catálogo."
-      return
-    }
-    if (enviarPedido()) {
-      msg.dataset.s = "ok"
-      msg.textContent = CFG.whatsapp ? "Abrimos WhatsApp con tu pedido. ¡Gracias!" : "Pedido copiado: pégalo en el chat de la tienda."
-      tarjetaEl.classList.remove("ac-printed")
-      void tarjetaEl.offsetWidth
-      tarjetaEl.classList.add("ac-printed")
-    }
-  })
   if (!V.reducido) {
     tarjetaEl.addEventListener("pointermove", function (e) {
       var r = tarjetaEl.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5
@@ -1370,16 +1774,21 @@
     })
     el.dataset.on = "true"
     clearTimeout(avisoT)
-    avisoT = setTimeout(function () { el.dataset.on = "false" }, 3600)
+    // con una acción (por ejemplo «Deshacer») el aviso espera más, para alcanzar a tocarla
+    avisoT = setTimeout(function () { el.dataset.on = "false" }, accion ? 6000 : 3600)
   }
 
   /* ============================================================ ficha */
 
+  // La ficha de TOP DECK: la carta en la mano (se gira y se voltea), el acabado bajo la carta, las
+  // versiones de esa impresión para elegir estado e idioma, la cantidad y «Agregar al pedido».
   var ficha = $("#ficha"), fichaCaja = $("#fichaCaja"), fichaActual = -1, cantFicha = 1, textoIngles = false
+  var fichaCarta = -1, filtroFormatos = "todos", giro3d = null
   function abrirFicha(i) {
     if (ficha.hidden) focoPrevio = document.activeElement
     fichaActual = i
     cantFicha = 1
+    fichaCarta = -1
     pintarFicha()
     ficha.hidden = false
     velo.hidden = false
@@ -1400,27 +1809,58 @@
     }
     if (focoPrevio && focoPrevio.focus) focoPrevio.focus()
   }
-  function pintarFicha() {
-    var i = fichaActual, p = P[i], c = C[p.c], n = nombre(c), sub = subnombre(c)
+
+  // Las otras impresiones en stock de la misma carta, una por impresión con su versión más barata
+  function otrasImpresiones(c, actual) {
+    var por = {}, lista = []
+    B.hermanos(c.o || c.id).forEach(function (j) {
+      var cj = P[j].c
+      if (cj === actual) return
+      if (!por[cj]) {
+        por[cj] = []
+        lista.push(cj)
+      }
+      por[cj].push(j)
+    })
+    return lista.map(function (cj) { return { c: cj, items: por[cj], mejor: mejorProducto(por[cj]) } })
+  }
+
+  function imagenFicha(i) {
+    var p = P[i], c = C[p.c], n = nombre(c)
+    var acabados = unicos(porCarta[p.c].map(function (j) { return P[j].f }))
+    return '<div class="ac-flip" data-foil="' + (p.f !== "n") + '" data-girada="false" title="Arrástrala para girarla · tócala para voltearla">' +
+      '<div class="ac-flip-in">' +
+      (c.img ? '<img src="' + imagen(c, "large") + '" alt="' + esc(n) + '" draggable="false">' : '<div class="ac-ph-wrap">' + marcador(c) + "</div>") +
+      '<span class="ac-glare" aria-hidden="true"></span>' +
+      (c.img === 2
+        ? '<img class="ac-back" src="' + imagen(c, "large", "back") + '" alt="Reverso de ' + esc(n) + '" draggable="false">'
+        : '<div class="ac-back ac-dorso" aria-hidden="true">' + V.logo({ tam: 140 }) + "</div>") +
+      "</div></div>" +
+      '<button type="button" class="ac-btn ac-btn-line ac-btn-sm" data-girar>' + (c.img === 2 ? "Ver la otra cara" : "Voltear la carta") + "</button>" +
+      (acabados.length > 1
+        ? '<div class="ac-seg ac-acabados" role="radiogroup" aria-label="Acabado">' + acabados.map(function (f) {
+            return '<button type="button" role="radio" data-acabado="' + f + '" aria-checked="' + (f === p.f) + '">' + (f !== "n" ? V.chispa(11) : "") + esc(M.acabados[f]) + "</button>"
+          }).join("") + "</div>"
+        : "") +
+      (c.uri ? '<a class="ac-linkbtn" href="' + esc(c.uri) + '" target="_blank" rel="noopener">Ver en Scryfall ↗</a>' : "")
+  }
+
+  function infoFicha(i) {
+    var p = P[i], c = C[p.c], n = nombre(c), sub = subnombre(c)
     var hayES = !!(c.xe || c.te), usarES = idiomaNombres === "es" && hayES && !textoIngles
     var tipo = usarES && c.te ? c.te : c.t
     var texto = usarES && c.xe ? c.xe : c.x
     var otros = (c.es || []).filter(function (x) { return x !== n && x !== sub && x.indexOf(" // ") < 0 })
-    var enCarrito = carrito[p.k] || 0, libres = p.q - enCarrito
+    var en = carrito[p.k] || 0, libres = p.q - en
     if (cantFicha > Math.max(1, libres)) cantFicha = Math.max(1, libres)
     var pt = c.p != null && c.to != null ? c.p + "/" + c.to : c.l ? "Lealtad " + c.l : c.d ? "Defensa " + c.d : ""
-    var hermanos = B.hermanos(c.o || c.id).filter(function (j) { return j !== i })
-    var html =
-      '<button type="button" class="ac-icon ac-modal-close" data-cerrar-ficha aria-label="Cerrar ficha"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>' +
-      '<div class="ac-modal-grid"><div class="ac-modal-img">' +
-      '<div class="ac-flip" data-foil="' + (p.f !== "n") + '" data-girada="false"><div class="ac-flip-in">' +
-      (c.img ? '<img src="' + imagen(c, "large") + '" alt="' + esc(n) + '">' : '<div class="ac-ph-wrap">' + marcador(c) + "</div>") +
-      (c.img === 2 ? '<img class="ac-back" src="' + imagen(c, "large", "back") + '" alt="Reverso de ' + esc(n) + '">' : "") +
-      "</div></div>" +
-      (c.img === 2 ? '<button type="button" class="ac-btn ac-btn-line ac-btn-sm" data-girar>Girar carta</button>' : "") +
-      (c.uri ? '<a class="ac-linkbtn" href="' + esc(c.uri) + '" target="_blank" rel="noopener">Ver en Scryfall ↗</a>' : "") +
-      "</div>" +
-      '<div class="ac-modal-info">' +
+    var mismas = porCarta[p.c].filter(function (j) { return P[j].f === p.f })
+    var otras = otrasImpresiones(c, p.c)
+    var formatos = M.formatosFicha.map(function (f) { return { f: f, e: c.lg.charAt(D.formatos.indexOf(f)) || "n" } })
+    var esLegal = function (x) { return x.e === "l" || x.e === "r" }
+    var legales = formatos.filter(esLegal).length
+    var vistos = formatos.filter(function (x) { return filtroFormatos === "todos" || (filtroFormatos === "legal") === esLegal(x) })
+    return (
       '<span class="ac-chip" data-r="' + c.r + '"><i></i>' + M.rarezas[c.r] + " · " + esc(nombreSet(c.s)) + "</span>" +
       '<h2 id="fichaTitulo">' + esc(n) + "</h2>" +
       (sub || otros.length ? '<p class="ac-modal-en">' + esc(sub) + (otros.length ? (sub ? " · " : "") + "también: " + otros.map(esc).join(", ") : "") + "</p>" : "") +
@@ -1428,66 +1868,132 @@
       (texto ? '<div class="ac-oracle">' + textoReglas(texto) + "</div>" : "") +
       (hayES ? '<button type="button" class="ac-linkbtn" style="align-self:flex-start" data-texto-idioma>' + (usarES ? "Ver texto Oracle (inglés, actualizado)" : idiomaNombres === "es" ? "Ver texto impreso en español" : "") + "</button>" : "") +
       (pt ? '<span class="ac-pt">' + esc(pt) + "</span>" : "") +
+      '<div class="ac-specs">' +
+      "<div><span>Estado</span><b>" + esc(M.condiciones[p.cd] || p.cd) + " (" + esc(p.cd) + ")</b></div>" +
+      '<div><span>Disponibilidad</span><b data-ok="' + (libres > 0) + '">' + (libres > 0 ? cantidadTxt(libres) + (en ? " más" : "") + " en la bóveda" : "Todas en tu pedido") + (en ? " · " + en + " en tu pedido" : "") + "</b></div>" +
+      (c.a ? "<div><span>Ilustración</span><b>" + esc(c.a) + "</b></div>" : "") +
+      "</div>" +
       '<dl class="ac-facts">' +
       dato("Edición", nombreSet(c.s) + " (" + c.s.toUpperCase() + ")") +
       dato("Número", "#" + c.cn) +
       dato("Acabado", M.acabados[p.f]) +
-      dato("Estado", (M.condiciones[p.cd] || p.cd) + " (" + p.cd + ")") +
       dato("Idioma", M.idiomas[p.lg] || p.lg) +
-      dato("Disponibles", cantidadTxt(p.q)) +
-      (c.a ? dato("Ilustración", c.a) : "") +
       (c.y ? dato("Impresa", fechaLarga(c.y)) : "") +
       (c.er ? dato("Popularidad", "#" + c.er.toLocaleString("es-CO") + " en EDHREC") : "") +
       "</dl>" +
-      '<div><span class="ac-label">Formatos</span><div class="ac-legal-grid" style="margin-top:8px">' +
-      M.formatosFicha.map(function (f) {
-        var e = c.lg.charAt(D.formatos.indexOf(f)) || "n"
-        var t = { l: "Legal", r: "Restringida", b: "Prohibida", n: "No legal" }[e]
-        return '<span class="ac-leg" data-e="' + e + '" title="' + t + '">' + esc(M.formatos[f]) + "</span>"
+      '<div class="ac-formatos"><div class="ac-formatos-head"><span class="ac-label">Formatos</span>' +
+      '<div class="ac-seg ac-seg-mini" role="group" aria-label="Filtrar formatos">' +
+      [["todos", "Todos " + formatos.length], ["legal", "Legal " + legales], ["no", "No legal " + (formatos.length - legales)]].map(function (o) {
+        return '<button type="button" data-filtro-formatos="' + o[0] + '" aria-pressed="' + (filtroFormatos === o[0]) + '">' + o[1] + "</button>"
       }).join("") + "</div></div>" +
-      (hermanos.length
-        ? '<div><span class="ac-label">Otras versiones en stock (' + hermanos.length + ')</span><div class="ac-versions" style="margin-top:8px">' +
-          hermanos.slice(0, 12).map(function (j) {
-            var q = P[j], cc = C[q.c]
-            return '<button type="button" class="ac-version" data-ficha="' + j + '">' + (cc.img ? '<img src="' + imagen(cc, "small") + '" alt="">' : "<span></span>") +
-              "<span><b>" + esc(nombreSet(cc.s)) + "</b><small>#" + esc(cc.cn) + " · " + M.acabados[q.f] + " · " + q.cd + " · " + q.lg.toUpperCase() + " · " + cantidadTxt(q.q) + '</small></span><span class="ac-price" style="font-size:15px">' + formato(q.$) + "</span></button>"
+      '<div class="ac-legal-grid">' + (vistos.length
+        ? vistos.map(function (x) {
+            var t = { l: "Legal", r: "Restringida", b: "Prohibida", n: "No legal" }[x.e]
+            return '<span class="ac-leg" data-e="' + x.e + '" title="' + t + '">' + esc(M.formatos[x.f]) + "</span>"
+          }).join("")
+        : '<span class="ac-leg-vacio">Ninguno</span>') + "</div></div>" +
+      (otras.length
+        ? '<div><span class="ac-label">Otras impresiones en stock (' + otras.length + ')</span><div class="ac-versions" style="margin-top:8px">' +
+          otras.slice(0, 12).map(function (o) {
+            var cc = C[o.c], q = P[o.mejor], copias = 0
+            o.items.forEach(function (j) { copias += P[j].q })
+            var varios = unicos(o.items.map(function (j) { return P[j].$ })).length > 1
+            return '<button type="button" class="ac-version" data-ficha="' + o.mejor + '">' + (cc.img ? '<img src="' + imagen(cc, "small") + '" alt="">' : "<span></span>") +
+              "<span><b>" + esc(nombreSet(cc.s)) + "</b><small>#" + esc(cc.cn) + " · " +
+              (o.items.length > 1 ? o.items.length + " versiones" : M.acabados[q.f] + " · " + q.cd + " · " + q.lg.toUpperCase()) + " · " + cantidadTxt(copias) +
+              '</small></span><span class="ac-price" style="font-size:15px">' + (varios ? "<small>desde</small>" : "") + formato(q.$) + "</span></button>"
           }).join("") + "</div></div>"
         : "") +
-      '<div class="ac-buy"><span class="ac-price">' + formato(p.$) + "<small>" + M.acabados[p.f] + " · " + p.cd + " · " + (enCarrito ? enCarrito + " en tu pedido" : cantidadTxt(p.q)) + "</small></span>" +
-      (libres > 1 ? '<div class="ac-qty"><button type="button" data-ficha-menos aria-label="Una menos"' + (cantFicha <= 1 ? " disabled" : "") + ">−</button><output>" + cantFicha + '</output><button type="button" data-ficha-mas aria-label="Una más"' + (cantFicha >= libres ? " disabled" : "") + ">+</button></div>" : "") +
-      '<button type="button" class="ac-btn ac-btn-solid" data-agregar-ficha' + (libres <= 0 ? " disabled" : "") + ">" + (libres <= 0 ? (p.q === 1 ? "Ya está en tu pedido" : "Todas están en tu pedido") : "Agregar al pedido") + "</button></div>" +
-      "</div></div>"
-    fichaCaja.innerHTML = html
+      '<div class="ac-buy">' +
+      (mismas.length > 1
+        ? '<div class="ac-variantes" role="radiogroup" aria-label="Estado e idioma">' + mismas.map(function (j) {
+            var q = P[j], lib = q.q - (carrito[q.k] || 0)
+            return '<button type="button" role="radio" data-variante="' + j + '" aria-checked="' + (j === i) + '"' + (lib <= 0 ? ' data-agotada="true" title="Todas sus copias están en tu pedido"' : "") + ">" +
+              esc(q.cd) + " · " + esc(M.idiomas[q.lg] || q.lg) + " · <b>" + formato(q.$) + "</b></button>"
+          }).join("") + "</div>"
+        : "") +
+      '<div class="ac-buy-fila"><span class="ac-price">' + formato(p.$) + "<small>" + M.acabados[p.f] + " · " + p.cd + " · " + esc(M.idiomas[p.lg] || p.lg) + "</small></span>" +
+      (libres > 1
+        ? K.cantidad({ id: "ficha", valor: cantFicha, min: 1, max: libres, item: n, tope: en ? "Ya tienes " + en + " en tu pedido; " + (libres === 1 ? "queda 1" : "quedan " + libres) : "" })
+        : "") +
+      '<button type="button" class="ac-btn ac-btn-solid" data-agregar-ficha' + (libres <= 0 ? " disabled" : "") + ">" +
+      (libres <= 0 ? (p.q === 1 ? "Ya está en tu pedido" : "Todas están en tu pedido") : BOLSA + "Agregar al pedido") + "</button></div>" +
+      (libres <= 0 ? '<p class="ac-buy-nota">Tienes todas las copias de esta versión en tu pedido. <button type="button" class="ac-linkbtn" data-ver-pedido>Ver pedido</button></p>' : "") +
+      "</div>"
+    )
+  }
+
+  function pintarFicha() {
+    var p = P[fichaActual]
+    if (fichaCarta !== p.c) {
+      // otra impresión: se pinta todo, con la carta en la mano
+      fichaCarta = p.c
+      filtroFormatos = "todos"
+      fichaCaja.innerHTML =
+        '<button type="button" class="ac-icon ac-modal-close" data-cerrar-ficha aria-label="Cerrar ficha">' + CERRAR + "</button>" +
+        '<div class="ac-modal-grid"><div class="ac-modal-img">' + imagenFicha(fichaActual) + '</div><div class="ac-modal-info"></div></div>'
+      var flip = $(".ac-flip", fichaCaja)
+      giro3d = flip ? K.carta3d(flip) : null
+    } else {
+      // la misma impresión: solo cambian la versión, el acabado y la compra; la carta sigue donde estaba
+      var f = $(".ac-flip", fichaCaja)
+      if (f) f.dataset.foil = String(p.f !== "n")
+      $$("[data-acabado]", fichaCaja).forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.acabado === p.f)) })
+    }
+    $(".ac-modal-info", fichaCaja).innerHTML = infoFicha(fichaActual)
   }
   function dato(t, v) {
     return "<div><dt>" + esc(t) + "</dt><dd>" + esc(v) + "</dd></div>"
   }
+  function enfocar(sel) {
+    var b = $(sel, fichaCaja)
+    if (b) b.focus()
+  }
+  // Al cambiar de acabado se busca la versión con el mismo estado e idioma, o la más barata que quede libre
+  function elegirAcabado(f) {
+    var p = P[fichaActual]
+    if (p.f === f) return
+    var pool = porCarta[p.c].filter(function (j) { return P[j].f === f })
+    var igual = pool.filter(function (j) { return P[j].cd === p.cd && P[j].lg === p.lg })[0]
+    var libres = pool.filter(function (j) { return libresDe(j) > 0 })
+    fichaActual = igual !== undefined ? igual : libres.length ? mejorProducto(libres) : pool[0]
+    cantFicha = 1
+    pintarFicha()
+  }
   fichaCaja.addEventListener("click", function (e) {
     if (e.target.closest("[data-cerrar-ficha]")) return cerrarFicha()
     if (e.target.closest("[data-girar]")) {
-      var f = $(".ac-flip", fichaCaja)
-      f.dataset.girada = String(f.dataset.girada !== "true")
+      if (giro3d) giro3d.voltear()
       return
     }
     if (e.target.closest("[data-texto-idioma]")) {
       textoIngles = !textoIngles
       pintarFicha()
+      enfocar("[data-texto-idioma]")
       return
     }
-    if (e.target.closest("[data-ficha-menos]")) {
-      cantFicha = Math.max(1, cantFicha - 1)
-      pintarFicha()
-      return
-    }
-    if (e.target.closest("[data-ficha-mas]")) {
-      cantFicha++
-      pintarFicha()
-      return
-    }
-    if (e.target.closest("[data-agregar-ficha]")) {
-      agregar(fichaActual, cantFicha)
+    var ac = e.target.closest("[data-acabado]")
+    if (ac) return elegirAcabado(ac.dataset.acabado)
+    var va = e.target.closest("[data-variante]")
+    if (va) {
+      fichaActual = +va.dataset.variante
       cantFicha = 1
       pintarFicha()
+      enfocar('[data-variante="' + fichaActual + '"]')
+      return
+    }
+    var ff = e.target.closest("[data-filtro-formatos]")
+    if (ff) {
+      filtroFormatos = ff.dataset.filtroFormatos
+      pintarFicha()
+      enfocar('[data-filtro-formatos="' + filtroFormatos + '"]')
+      return
+    }
+    if (e.target.closest("[data-ver-pedido]")) return abrirCarrito()
+    if (e.target.closest("[data-agregar-ficha]")) {
+      // como en TOP DECK: la ficha se cierra y la carta vuela al carrito
+      var flip = $(".ac-flip", fichaCaja)
+      if (agregar(fichaActual, cantFicha, flip ? flip.getBoundingClientRect() : null)) cerrarFicha()
       return
     }
     var v = e.target.closest(".ac-version[data-ficha]")
@@ -1499,20 +2005,40 @@
       fichaCaja.scrollTop = 0
     }
   })
+  fichaCaja.addEventListener("ac-cantidad", function (e) {
+    if (e.detail.id === "ficha") cantFicha = e.detail.valor
+  })
+  fichaCaja.addEventListener("ac-carta3d", function (e) {
+    var b = $("[data-girar]", fichaCaja), c = C[P[fichaActual].c]
+    if (b) b.textContent = e.detail.atras ? "Ver el frente" : c.img === 2 ? "Ver la otra cara" : "Voltear la carta"
+  })
   ficha.addEventListener("click", function (e) {
     if (e.target === ficha) cerrarFicha()
   })
 
-  // clics globales: abrir ficha y agregar
+  // clics globales: agregar, abrir la ficha y finalizar el pedido
   document.addEventListener("click", function (e) {
+    var g = e.target.closest("[data-agregar-de]")
+    if (g) {
+      e.preventDefault()
+      var tile = g.closest(".ac-tile")
+      agregarDeGrupo(g.dataset.agregarDe.split(",").map(Number), tile && $(".ac-tile-img", tile))
+      return
+    }
     var a = e.target.closest("[data-agregar]")
     if (a) {
       e.preventDefault()
-      agregar(+a.dataset.agregar, 1)
+      var art = a.closest("article")
+      agregar(+a.dataset.agregar, 1, art && (art.querySelector(".ac-card-img") || art.querySelector("img")))
+      return
+    }
+    if (e.target.closest("[data-finalizar]")) {
+      e.preventDefault()
+      abrirCheckout()
       return
     }
     var f = e.target.closest("[data-ficha]")
-    if (f && !f.closest("#fichaCaja")) {
+    if (f && !f.closest("#fichaCaja") && !f.closest("#checkoutCaja")) {
       e.preventDefault()
       if (f.closest("#carrito")) cerrarCarrito()
       abrirFicha(+f.dataset.ficha)
@@ -1522,12 +2048,13 @@
   // teclado
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
-      if (!ficha.hidden) cerrarFicha()
+      if (!checkout.hidden) cerrarCheckout()
+      else if (!ficha.hidden) cerrarFicha()
       else if (cajon.dataset.abierto === "true") cerrarCarrito()
       else if (raiz.dataset.panel) cerrarPanel()
       else if (!menu.hidden) cerrarMenu()
     }
-    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ficha.hidden) {
+    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ficha.hidden && checkout.hidden) {
       e.preventDefault()
       inputQ.focus()
       inputQ.scrollIntoView({ behavior: V.reducido ? "auto" : "smooth", block: "center" })
@@ -1550,7 +2077,7 @@
       var p = P[i], c = C[p.c], n = nombre(c), sub = subnombre(c), en = carrito[p.k] || 0
       var pop = c.er ? Math.max(0.05, Math.min(1, 1 - Math.log10(c.er) / Math.log10(40000))) : 0
       return '<article class="ac-card" data-ficha="' + i + '" tabindex="-1">' +
-        '<div class="ac-card-top" data-apuntar><div class="ac-card-fill" data-relleno="' + k + '" style="background:' + V.burbujasCss(102 * 31 + k * 7, paleta.colors, 30, 52) + '"></div>' +
+        '<div class="ac-card-top" data-apuntar><div class="ac-card-fill" data-relleno="' + k + '" style="background:' + V.cieloCss(102 * 31 + k * 7, { estrellas: 30 }) + '"></div>' +
         '<span class="ac-card-code">#' + String(k + 1).padStart(3, "0") + "</span>" +
         (c.img ? '<img class="ac-card-img" src="' + imagen(c, "normal") + '" alt="" loading="lazy">' : "") + "</div>" +
         '<div class="ac-card-body"><span class="ac-chip" data-r="' + c.r + '"><i></i>' + M.rarezas[c.r] + " · " + esc(c.s.toUpperCase()) + (p.f !== "n" ? " · Foil" : "") + "</span>" +
@@ -1573,9 +2100,6 @@
     var r = t.getBoundingClientRect()
     t.style.setProperty("--px", (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%")
     t.style.setProperty("--py", (((e.clientY - r.top) / r.height) * 100).toFixed(1) + "%")
-  })
-  alCambiarPaleta.push(function () {
-    $$("[data-relleno]").forEach(function (el) { el.style.background = V.burbujasCss(102 * 31 + +el.dataset.relleno * 7, paleta.colors, 30, 52) })
   })
 
   /* ======================================================== ediciones */
@@ -1602,9 +2126,9 @@
     if (!x) return
     $("#setWidget").innerHTML =
       '<div class="ac-sky-row"><span class="ac-label">Edición</span><button type="button" class="ac-today" data-on="' + (setIdx !== 0) + '" data-set-hoy' + (setIdx === 0 ? " disabled" : "") + ">" + (setIdx === 0 ? "La más reciente" : "Volver a la más reciente") + "</button></div>" +
-      '<div class="ac-sky-moon"><svg viewBox="-70 -70 140 140" aria-hidden="true"><g class="ac-orbit-spin" style="animation-duration:40s"><circle r="64" fill="none" stroke="var(--ac-line-strong)" stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"/><circle cx="64" r="3.5" fill="var(--ac-blue)"/></g>' +
+      '<div class="ac-sky-moon"><svg viewBox="-70 -70 140 140" aria-hidden="true"><g class="ac-orbit-spin" style="animation-duration:40s"><circle r="64" fill="none" stroke="var(--ac-line-strong)" stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"/><rect x="60.5" y="-3.5" width="7" height="7" transform="rotate(45 64 0)" fill="var(--ac-blue)"/></g>' +
       '<defs><clipPath id="lunaSet"><circle r="50"/></clipPath></defs></svg>' +
-      '<div class="ac-moon-fill" style="background:' + V.burbujasCss(V.hashStr(x.s), paleta.colors, 26, 34) + '"></div>' +
+      '<div class="ac-moon-fill" style="background:' + V.cieloCss(V.hashStr(x.s), { estrellas: 26 }) + '"></div>' +
       (x.i ? '<img src="' + x.i + '" alt="">' : "") + "</div>" +
       '<div style="text-align:center"><h3 aria-live="polite">' + esc(x.n) + '</h3><span class="ac-mono" style="color:var(--ac-muted)">' + esc(x.s.toUpperCase()) + (x.y ? " · " + esc(fechaLarga(x.y)) : "") + "</span></div>" +
       '<div class="ac-sky-row" style="justify-content:center;gap:14px">' +
@@ -1614,7 +2138,6 @@
       '<div class="ac-sky-facts"><div><b>' + x.q + '</b><span class="ac-mono">Cartas</span></div><div><b>' + x.u + '</b><span class="ac-mono">Distintas</span></div><div><b>' + x.rr + '</b><span class="ac-mono">Raras+</span></div></div>' +
       '<button type="button" class="ac-btn ac-btn-solid" data-ver-set="' + esc(x.s) + '">Ver sus cartas <svg class="ac-arr" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>'
   }
-  alCambiarPaleta.push(pintarSetWidget)
   var widget = $("#setWidget")
   widget.addEventListener("click", function (e) {
     var b = e.target.closest("[data-set-paso]")

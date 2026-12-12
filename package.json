@@ -9,7 +9,8 @@
     "preview": "node scripts/build.mjs && node scripts/servidor.mjs dist",
     "start": "node scripts/servidor.mjs dist --red",
     "iconos": "node scripts/iconos.mjs",
-    "inventario": "python scripts/construir_inventario.py"
+    "inventario": "python scripts/construir_inventario.py",
+    "precios": "node scripts/actualizar_precios.mjs"
   },
   "engines": {
     "node": ">=18"

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" width="1000" height="320" role="img" aria-label="Paleta Oficial SIGILUM">
+  <rect width="1000" height="320" fill="#2E2A28" />
+  <rect x="0" y="0" width="200" height="250" fill="#0B1D3A" />
+  <rect x="200" y="0" width="200" height="250" fill="#163A63" />
+  <rect x="400" y="0" width="200" height="250" fill="#2E2A28" />
+  <rect x="600" y="0" width="200" height="250" fill="#5B3A2B" />
+  <rect x="800" y="0" width="200" height="250" fill="#E7DCCF" />
+
+  <rect x="0" y="250" width="1000" height="70" fill="#0B1D3A" />
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="middle" fill="#E7DCCF">
+    <text x="100" y="280">Midnight Arcane</text>
+    <text x="100" y="302" font-size="14" font-weight="400">#0B1D3A</text>
+
+    <text x="300" y="280">Sapphire Codex</text>
+    <text x="300" y="302" font-size="14" font-weight="400">#163A63</text>
+
+    <text x="500" y="280">Obsidian Slate</text>
+    <text x="500" y="302" font-size="14" font-weight="400">#2E2A28</text>
+
+    <text x="700" y="280">Grimoire Leather</text>
+    <text x="700" y="302" font-size="14" font-weight="400">#5B3A2B</text>
+
+    <text x="900" y="280">Aged Parchment</text>
+    <text x="900" y="302" font-size="14" font-weight="400">#E7DCCF</text>
+  </g>
+</svg>

@@ -17,10 +17,13 @@ var BASICOS = [
   "assets/js/config.js",
   "assets/js/mtg-es.js",
   "data/inventario.js",
+  "data/precios.js",
   "assets/js/busqueda.js",
-  "assets/js/burbujas.js",
+  "assets/js/magia.js",
+  "assets/js/compra.js",
   "assets/js/app.js",
   "assets/js/pwa.js",
+  "assets/icons/sello.svg",
 ]
 
 self.addEventListener("install", function (evento) {

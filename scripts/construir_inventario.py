@@ -33,7 +33,9 @@ DATA = RAIZ / "data"
 CACHE = DATA / "cache"
 API = "https://api.scryfall.com"
 CABECERAS = {"User-Agent": "ArcaneCodexCatalog/1.0", "Accept": "application/json"}
-PAUSA = 0.12  # Scryfall pide entre 50 y 100 ms entre peticiones
+PAUSA = 0.12  # Scryfall admite 10 consultas por segundo en la mayoría de sus rutas
+PAUSA_LOTES = 0.55  # pero solo 2 por segundo en /cards/collection y /cards/search
+ESPERA_429 = 31  # tras un HTTP 429, Scryfall bloquea durante 30 segundos
 VERSION_CACHE = 3
 HORAS_PRECIOS = 20  # los datos de cartas (precios) se refrescan pasado este tiempo
 DIAS_ES = 30  # una carta sin impresión en español se vuelve a consultar pasado este tiempo
@@ -91,7 +93,10 @@ def peticion(url, cuerpo=None, intentos=5, pausa=PAUSA):
                     return {"object": "error", "code": "not_found" if e.code == 404 else "bad_request"}
             ultimo_error = f"HTTP {e.code}"
             reintento = e.headers.get("Retry-After") if e.headers else None
-            time.sleep(float(reintento) if reintento and reintento.isdigit() else 3 * (intento + 1))
+            espera = float(reintento) if reintento and reintento.isdigit() else 3 * (intento + 1)
+            if e.code == 429:
+                espera = max(espera, ESPERA_429)
+            time.sleep(espera)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             ultimo_error = str(getattr(e, "reason", e))
             time.sleep(3 * (intento + 1))
@@ -302,7 +307,7 @@ def traer_cartas(ids, cache, refrescar):
     for k in range(0, len(faltan), 75):
         lote = faltan[k:k + 75]
         try:
-            r = peticion(API + "/cards/collection", {"identifiers": [{"id": i} for i in lote]})
+            r = peticion(API + "/cards/collection", {"identifiers": [{"id": i} for i in lote]}, pausa=PAUSA_LOTES)
         except ErrorScryfall as e:
             log(f"    ! lote {k // 75 + 1} falló ({e}); se usará la caché si existe")
             continue
@@ -372,7 +377,7 @@ def traer_espanol(oids, cache_es, refrescar):
         })
         try:
             while url:
-                r = peticion(url, intentos=3, pausa=0.4)
+                r = peticion(url, intentos=3, pausa=PAUSA_LOTES)
                 if r.get("object") != "list":
                     break
                 for carta in r.get("data", []):
@@ -523,12 +528,17 @@ def main():
         if f["agregado"] and (not p["agregado"] or f["agregado"] > p["agregado"]):
             p["agregado"] = f["agregado"]
 
-    def precio_mercado(c, acabado):
-        if acabado == "foil":
-            return c.get("uf") or c.get("u") or c.get("ue")
-        if acabado == "etched":
-            return c.get("ue") or c.get("uf") or c.get("u")
-        return c.get("u") or c.get("uf") or c.get("ue")
+    campo_acabado = {"nonfoil": "u", "foil": "uf", "etched": "ue"}
+    otros_acabados = {"nonfoil": ("uf", "ue"), "foil": ("u", "ue"), "etched": ("uf", "u")}
+
+    def precio_mercado(c, base, acabado):
+        """El mismo acabado en la impresión y luego en la del CSV; después, otro acabado.
+        Es el mismo orden que usa scripts/actualizar_precios.mjs."""
+        k = campo_acabado[acabado]
+        v = c.get(k) or base.get(k)
+        for otro in otros_acabados[acabado]:
+            v = v or c.get(otro) or base.get(otro)
+        return v
 
     cartas_out, indice = [], {}
     productos_out = []
@@ -547,7 +557,7 @@ def main():
             reg = {k: v for k, v in reg.items() if v not in (None, "", [])}
             indice[cid] = len(cartas_out)
             cartas_out.append(reg)
-        usd = precio_mercado(c, acabado) or precio_mercado(p["base"], acabado) or p["ref"]
+        usd = precio_mercado(c, p["base"], acabado) or p["ref"]
         if not usd:
             sin_precio += 1
         prod = {
@@ -590,6 +600,9 @@ def main():
     log(f"  {con_es} impresiones con nombre en español ({con_es * 100 // max(1, len(cartas_out))}%)")
     if sin_precio:
         log(f"  {sin_precio} productos sin precio de mercado (se usará el mínimo por rareza)")
+    log("")
+    log("Para poner al día data/precios.js (precios y TRM) con este inventario:")
+    log("  node scripts/actualizar_precios.mjs")
 
 
 if __name__ == "__main__":
