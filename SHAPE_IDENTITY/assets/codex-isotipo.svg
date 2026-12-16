@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Codex Hobby Center Isotipo Maestro">
+  <!-- Fondo Midnight Arcane -->
+  <rect width="512" height="512" fill="#0B1D3A" />
+
+  <!-- Anillo Astrolabio Exterior (continuidad exacta del sistema) -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#163A63" stroke-width="5" />
+  <circle cx="256" cy="256" r="180" fill="none" stroke="#E7DCCF" stroke-width="2" stroke-opacity="0.55" />
+
+  <!-- Puntos Cardinales del Astrolabio (4 puntas) -->
+  <g stroke="#E7DCCF" stroke-width="4" stroke-linecap="round">
+    <line x1="256" y1="42" x2="256" y2="82" />
+    <line x1="256" y1="430" x2="256" y2="470" />
+    <line x1="42" y1="256" x2="82" y2="256" />
+    <line x1="430" y1="256" x2="470" y2="256" />
+  </g>
+
+  <!-- Nodos diagonales sutiles sobre el anillo exterior -->
+  <g fill="#E7DCCF" fill-opacity="0.75">
+    <circle cx="117.4" cy="117.4" r="3.5" />
+    <circle cx="394.6" cy="117.4" r="3.5" />
+    <circle cx="394.6" cy="394.6" r="3.5" />
+    <circle cx="117.4" cy="394.6" r="3.5" />
+  </g>
+
+  <!-- Estrella Arcana de 4 Puntas coronando el Codex abierto -->
+  <path
+    d="M 256 106 Q 264 148 300 156 Q 264 164 256 206 Q 248 164 212 156 Q 248 148 256 106 Z"
+    fill="#E7DCCF"
+  />
+  <polygon points="256,143 266,156 256,169 246,156" fill="#0B1D3A" />
+  <polygon points="256,150 261,156 256,162 251,156" fill="#E7DCCF" />
+
+  <!-- Cubierta Blindada / Encuadernacion del Codex (tapa exterior biselada) -->
+  <path
+    d="M 124 232 L 138 220 L 146 338 L 244 352 L 256 364 L 268 352 L 366 338 L 374 220 L 388 232 L 380 350 L 272 366 L 256 382 L 240 366 L 132 350 Z"
+    fill="#E7DCCF"
+  />
+
+  <!-- Pagina Izquierda del Codex -->
+  <path
+    d="M 252 240 C 228 216, 178 214, 148 222 L 154 328 C 186 322, 228 326, 252 346 Z"
+    fill="#163A63"
+    fill-opacity="0.28"
+    stroke="#E7DCCF"
+    stroke-width="6.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Pagina Derecha del Codex -->
+  <path
+    d="M 260 240 C 284 216, 334 214, 364 222 L 358 328 C 326 322, 284 326, 260 346 Z"
+    fill="#163A63"
+    fill-opacity="0.28"
+    stroke="#E7DCCF"
+    stroke-width="6.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Lineas sutiles de manuscrito en las paginas -->
+  <g stroke="#E7DCCF" stroke-width="3" stroke-linecap="round" stroke-opacity="0.45" fill="none">
+    <path d="M 170 250 C 194 246, 222 248, 236 258" />
+    <path d="M 172 274 C 196 270, 222 272, 236 282" />
+    <path d="M 174 298 C 198 294, 222 296, 236 306" />
+
+    <path d="M 342 250 C 318 246, 290 248, 276 258" />
+    <path d="M 340 274 C 316 270, 290 272, 276 282" />
+    <path d="M 338 298 C 314 294, 290 296, 276 306" />
+  </g>
+
+  <!-- Lomo Central limpio + Remate Diamante inferior integrado -->
+  <line x1="256" y1="239" x2="256" y2="346" stroke="#E7DCCF" stroke-width="6" stroke-linecap="butt" />
+  <polygon points="256,360 268,378 256,396 244,378" fill="#E7DCCF" />
+</svg>
