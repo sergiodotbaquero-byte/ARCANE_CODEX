@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// Arcane Codex — genera los íconos de la app (npm run iconos) con el sello de la marca
-// (SHAPE_IDENTITY/assets/sigilum-isotipo.svg): anillo astrolabio, puntos cardinales, nodos,
-// marco biselado con proporción de carta y estrella de cuatro puntas, en pergamino y zafiro
-// sobre azul noche.
+// Codex Hobby Center — genera los íconos de la app (npm run iconos) con el sello de la marca
+// (SHAPE_IDENTITY/assets/codex-isotipo.svg): anillo astrolabio, puntos cardinales, nodos, el
+// códice abierto y la estrella de cuatro puntas, en pergamino y zafiro sobre azul noche.
 //
 // Sin dependencias: cada píxel se muestrea 5×5 veces para suavizar los bordes y el PNG se
 // escribe con zlib. Para cambiar los colores edita la PALETA y vuelve a correrlo.
@@ -17,14 +16,14 @@ const PALETA = { noche: "#0B1D3A", zafiro: "#163A63", pergamino: "#E7DCCF" }
 const CARPETA = join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "icons")
 
 // [archivo, tamaño en px, fondo, tamaño del sello como fracción del ícono]
-// «redondo»: cuadrado de esquinas redondas (computador). «lleno»: todo el cuadro, con el sello
-// dentro de la zona segura del 80 % (Android recorta en círculo; iOS redondea las esquinas).
+// «redondo»: cuadrado de esquinas redondas (computador). «lleno»: todo el cuadro. Android recorta
+// los «maskable» en círculo: ahí el sello ocupa el 65 %, como pide el manual para los avatares.
 const ICONOS = [
   ["icono-192.png", 192, "redondo", 0.84],
   ["icono-512.png", 512, "redondo", 0.84],
-  ["icono-maskable-192.png", 192, "lleno", 0.76],
-  ["icono-maskable-512.png", 512, "lleno", 0.76],
-  ["icono-180.png", 180, "lleno", 0.8],
+  ["icono-maskable-192.png", 192, "lleno", 0.67],
+  ["icono-maskable-512.png", 512, "lleno", 0.67],
+  ["icono-180.png", 180, "lleno", 0.78],
 ]
 const MUESTRAS = 5 // por lado: 25 muestras por píxel
 
@@ -32,57 +31,69 @@ const MUESTRAS = 5 // por lado: 25 muestras por píxel
 const color = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 const NOCHE = color(PALETA.noche), ZAFIRO = color(PALETA.zafiro), PERGAMINO = color(PALETA.pergamino)
 
-const puntos = (s) => s.split(" ").map((p) => p.split(",").map(Number))
-const MARCO = puntos("190,116 322,116 356,150 356,362 322,396 190,396 156,362 156,150")
-const FILETE = puntos("196,130 316,130 342,156 342,356 316,382 196,382 170,356 170,156")
-const CARDINALES = [[[256, 42], [256, 82]], [[256, 430], [256, 470]], [[42, 256], [82, 256]], [[430, 256], [470, 256]]]
-const NODOS = [[117.4, 117.4], [394.6, 117.4], [394.6, 394.6], [117.4, 394.6]]
+// Los mismos trazados que SELLO en assets/js/magia.js
+const SELLO = {
+  cardinales: "M256 42V82M256 430V470M42 256H82M430 256H470",
+  nodos: [[117.4, 117.4], [394.6, 117.4], [394.6, 394.6], [117.4, 394.6]],
+  tapas: "M124 232L138 220L146 338L244 352L256 364L268 352L366 338L374 220L388 232L380 350L272 366L256 382L240 366L132 350ZM256 360L268 378L256 396L244 378Z",
+  paginas: "M252 240C228 216 178 214 148 222L154 328C186 322 228 326 252 346ZM260 240C284 216 334 214 364 222L358 328C326 322 284 326 260 346Z",
+  renglones: "M170 250C194 246 222 248 236 258M172 274C196 270 222 272 236 282M174 298C198 294 222 296 236 306M342 250C318 246 290 248 276 258M340 274C316 270 290 272 276 282M338 298C314 294 290 296 276 306",
+  estrella: "M256 106Q264 148 300 156Q264 164 256 206Q248 164 212 156Q248 148 256 106Z",
+  hueco: "M256 143L266 156L256 169L246 156Z",
+  nucleo: "M256 150L261 156L256 162L251 156Z",
+}
 
-// Estrella: cuatro curvas cuadráticas aplanadas en un polígono
-const CURVAS = [
-  [[256, 158], [268, 244], [324, 256]],
-  [[324, 256], [268, 268], [256, 354]],
-  [[256, 354], [244, 268], [188, 256]],
-  [[188, 256], [244, 244], [256, 158]],
-]
-const ESTRELLA = CURVAS.flatMap(([a, c, b]) =>
-  Array.from({ length: 32 }, (_, i) => {
-    const t = i / 32, u = 1 - t
-    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]
-  }),
-)
-
-// Distancia con signo a un polígono convexo (negativa adentro). Afuera, cerca de los vértices,
-// da el contorno en inglete: igual que un trazo SVG con stroke-linejoin="miter".
-function preparar(poligono) {
-  const cx = poligono.reduce((s, p) => s + p[0], 0) / poligono.length
-  const cy = poligono.reduce((s, p) => s + p[1], 0) / poligono.length
-  return poligono.map((a, i) => {
-    const b = poligono[(i + 1) % poligono.length]
-    let nx = b[1] - a[1], ny = a[0] - b[0]
-    const l = Math.hypot(nx, ny)
-    nx /= l
-    ny /= l
-    if (nx * (cx - a[0]) + ny * (cy - a[1]) > 0) [nx, ny] = [-nx, -ny]
-    return [nx, ny, nx * a[0] + ny * a[1]]
+// Trazado SVG (M, L, H, V, C, Q y Z en coordenadas absolutas) → líneas de puntos con su caja
+function aplanar(trazado) {
+  const lineas = []
+  let p = [0, 0], linea
+  const curva = (...c) => {
+    for (let k = 1; k <= 12; k++) {
+      let capa = [p, ...c]
+      while (capa.length > 1) capa = capa.slice(1).map((b, j) => b.map((v, e) => capa[j][e] + (v - capa[j][e]) * (k / 12)))
+      linea.push(capa[0])
+    }
+    p = c[c.length - 1]
+  }
+  for (const [, orden, resto] of trazado.matchAll(/([MLHVCQZ])([^A-Z]*)/g)) {
+    const n = (resto.match(/-?[\d.]+/g) || []).map(Number)
+    if (orden === "M") lineas.push((linea = [(p = n)]))
+    else if (orden === "L") linea.push((p = n))
+    else if (orden === "H") linea.push((p = [n[0], p[1]]))
+    else if (orden === "V") linea.push((p = [p[0], n[0]]))
+    else if (orden === "Q") curva([n[0], n[1]], [n[2], n[3]])
+    else if (orden === "C") curva([n[0], n[1]], [n[2], n[3]], [n[4], n[5]])
+    else linea.push(linea[0]) // Z
+  }
+  return lineas.map((l) => {
+    const xs = l.map((q) => q[0]), ys = l.map((q) => q[1])
+    return { l, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
   })
 }
-const BORDES_MARCO = preparar(MARCO), BORDES_FILETE = preparar(FILETE)
-const distancia = (bordes, x, y) => Math.max(...bordes.map(([nx, ny, c]) => nx * x + ny * y - c))
+const FORMA = Object.fromEntries(Object.entries(SELLO).map(([k, v]) => [k, k === "nodos" ? v : aplanar(v)]))
 
-function dentro(poligono, x, y) {
-  let si = false
-  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
-    const [xi, yi] = poligono[i], [xj, yj] = poligono[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) si = !si
-  }
-  return si
-}
-function segmento(x, y, [ax, ay], [bx, by]) {
-  const dx = bx - ax, dy = by - ay
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
-  return Math.hypot(x - ax - t * dx, y - ay - t * dy)
-}
+// ¿El punto está dentro de alguna de las figuras?
+const dentro = (figuras, x, y) =>
+  figuras.some(({ l, x0, x1, y0, y1 }) => {
+    if (x < x0 || x > x1 || y < y0 || y > y1) return false
+    let si = false
+    for (let i = 1; i < l.length; i++) {
+      const [xi, yi] = l[i], [xj, yj] = l[i - 1]
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) si = !si
+    }
+    return si
+  })
+// ¿El punto cae sobre el trazo, de grosor 2r y puntas redondas?
+const sobre = (figuras, x, y, r) =>
+  figuras.some(({ l, x0, x1, y0, y1 }) => {
+    if (x < x0 - r || x > x1 + r || y < y0 - r || y > y1 + r) return false
+    for (let i = 1; i < l.length; i++) {
+      const [ax, ay] = l[i - 1], dx = l[i][0] - ax, dy = l[i][1] - ay
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+      if (Math.hypot(x - ax - t * dx, y - ay - t * dy) <= r) return true
+    }
+    return false
+  })
 
 // Capas del sello de abajo arriba en un punto (x, y) de la caja de 512. Devuelve el color
 // pintado encima del fondo, o null. `g` son los grosores (crecen en íconos pequeños).
@@ -100,25 +111,20 @@ function sello(x, y, g) {
   const r = Math.hypot(x - 256, y - 256)
   if (Math.abs(r - 196) <= g.anillo / 2) pintar(ZAFIRO, 1)
   if (Math.abs(r - 180) <= g.fino / 2) pintar(PERGAMINO, 0.55)
-  if (CARDINALES.some(([p, q]) => segmento(x, y, p, q) <= g.cardinal / 2)) pintar(PERGAMINO, 1)
-  if (NODOS.some(([nx, ny]) => Math.hypot(x - nx, y - ny) <= g.nodo)) pintar(PERGAMINO, 0.75)
-  const df = distancia(BORDES_FILETE, x, y)
-  if (df <= 0) pintar(ZAFIRO, 0.22)
-  if (Math.abs(df) <= g.filete / 2) pintar(ZAFIRO, 1)
-  if (Math.abs(distancia(BORDES_MARCO, x, y)) <= g.marco / 2) pintar(PERGAMINO, 1)
-  if (x > 186 && x < 326 && y > 156 && y < 356 && dentro(ESTRELLA, x, y)) {
-    const dx = Math.abs(x - 256), dy = Math.abs(y - 256)
-    if (dx / 7 + dy / 10 <= 1) pintar(PERGAMINO, 1) // núcleo
-    else if (dx / 18 + dy / 24 <= 1) pintar(NOCHE, 1) // diamante calado
-    else pintar(PERGAMINO, 1)
-  }
+  if (sobre(FORMA.cardinales, x, y, g.cardinal / 2)) pintar(PERGAMINO, 1)
+  if (FORMA.nodos.some(([nx, ny]) => Math.hypot(x - nx, y - ny) <= g.nodo)) pintar(PERGAMINO, 0.75)
+  if (dentro(FORMA.tapas, x, y)) pintar(PERGAMINO, 1)
+  if (dentro(FORMA.paginas, x, y)) pintar(ZAFIRO, 0.28)
+  if (sobre(FORMA.renglones, x, y, g.renglon / 2)) pintar(PERGAMINO, 0.45)
+  if (sobre(FORMA.paginas, x, y, g.pagina / 2) || (Math.abs(x - 256) <= g.lomo / 2 && y >= 239 && y <= 346)) pintar(PERGAMINO, 1)
+  if (dentro(FORMA.estrella, x, y)) pintar(dentro(FORMA.hueco, x, y) && !dentro(FORMA.nucleo, x, y) ? NOCHE : PERGAMINO, 1)
   return col ? [col, a] : null
 }
 
 function dibujar(tam, fondo, fraccion) {
   const escala = (tam * fraccion) / 440 // píxeles por unidad del dibujo
   const g = (base, px) => Math.max(base, px / escala)
-  const grosor = { anillo: g(5, 1.1), fino: g(2, 0.7), cardinal: g(4, 1.2), nodo: g(3.5, 0.9), filete: g(3, 0.6), marco: g(8, 1.6) }
+  const grosor = { anillo: g(5, 1.1), fino: g(2, 0.7), cardinal: g(4, 1.2), nodo: g(3.5, 0.9), pagina: g(6.5, 1.15), renglon: g(3, 0.7), lomo: g(6, 1.3) }
   const radioFondo = tam * 0.225
   const pixeles = Buffer.alloc(tam * tam * 4)
   for (let y = 0; y < tam; y++) {

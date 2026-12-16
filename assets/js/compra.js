@@ -1,10 +1,10 @@
-/* Arcane Codex — piezas de la experiencia de compra. Vienen de la tienda TOP DECK, que a su vez
+/* Codex Hobby Center — piezas de la experiencia de compra. Vienen de la tienda TOP DECK, que a su vez
    partió de componentes de 21st.dev, y aquí están reescritas en JavaScript sin dependencias:
 
    · cantidad  selector con números que ruedan; si lo mantienes presionado sigue contando y, en el
                límite del stock, tiembla y dice por qué (21st «Quantity Stepper»).
-   · volar     la carta vuela en arco hasta el botón del carrito, boca abajo con el dorso de Arcane
-               Codex, y el botón acusa el golpe (21st «Add to basket», de motion.dev).
+   · volar     la carta vuela en arco hasta el botón del carrito, boca abajo con el dorso de la
+               casa, y el botón acusa el golpe (21st «Add to basket», de motion.dev).
    · carta3d   la carta de la ficha como un objeto en la mano: se arrastra para girarla, un toque la
                voltea y siempre se asienta en la cara más cercana.
    · inclinar  las cartas del catálogo se inclinan hacia el puntero con un reflejo de vela

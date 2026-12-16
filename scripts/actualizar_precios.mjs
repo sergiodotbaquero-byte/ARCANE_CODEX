@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
-  Arcane Codex — precios de mercado y TRM del día.
+  Codex Hobby Center — precios de mercado y TRM del día.
 
   Lee data/inventario.js, consulta en Scryfall el precio de mercado de TCGplayer
   (en dólares, por impresión y acabado) y la TRM oficial de la Superintendencia
@@ -305,7 +305,7 @@ async function main() {
   }
 
   if (env.GITHUB_STEP_SUMMARY) {
-    const md = ["### Precios de Arcane Codex", "", ...resumen.map(l => "- " + l)]
+    const md = ["### Precios de Codex Hobby Center", "", ...resumen.map(l => "- " + l)]
     if (destacadas.length) md.push("", "**Subidas fuertes**", "", ...destacadas.map(l => "- " + l))
     appendFileSync(env.GITHUB_STEP_SUMMARY, md.join("\n") + "\n")
   }

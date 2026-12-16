@@ -1,8 +1,8 @@
-/* Arcane Codex — ajustes de la tienda.
+/* Codex Hobby Center — ajustes de la tienda.
    Cambia aquí la moneda, cómo se calculan los precios y los datos de contacto.
    No hace falta volver a generar el inventario después de editar este archivo. */
 window.AC_CONFIG = {
-  tienda: "Arcane Codex",
+  tienda: "Codex Hobby Center",
 
   /* --- Precios ---------------------------------------------------------
      El precio de mercado de cada carta es el de TCGplayer que publica Scryfall,

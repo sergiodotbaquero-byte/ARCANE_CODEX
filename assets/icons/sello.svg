@@ -1,11 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Arcane Codex">
-  <!-- Favicon: el sello de la marca con trazos más gruesos para que se lea en la pestaña -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Codex Hobby Center">
+  <!-- Ícono de la pestaña: el sello simplificado para que se lea a 16 px (libro macizo, sin los detalles finos) -->
   <rect width="512" height="512" rx="112" fill="#0B1D3A"/>
-  <g transform="translate(256 256) scale(1.06) translate(-256 -256)">
-    <circle cx="256" cy="256" r="196" fill="none" stroke="#163A63" stroke-width="16"/>
-    <path d="M256 42V82M256 430V470M42 256H82M430 256H470" stroke="#E7DCCF" stroke-width="18" stroke-linecap="round"/>
-    <polygon points="190,116 322,116 356,150 356,362 322,396 190,396 156,362 156,150" fill="none" stroke="#E7DCCF" stroke-width="22"/>
-    <path d="M256 158Q268 244 324 256Q268 268 256 354Q244 268 188 256Q244 244 256 158ZM256 226L278 256L256 286L234 256Z" fill="#E7DCCF" fill-rule="evenodd"/>
-    <path d="M256 243L265 256L256 269L247 256Z" fill="#E7DCCF"/>
+  <circle cx="256" cy="256" r="216" fill="none" stroke="#163A63" stroke-width="20"/>
+  <g transform="translate(256 260) scale(1.2) translate(-256 -256)" fill="#E7DCCF">
+    <path d="M100 250L123 226L133 342L242 358L256 372L270 358L379 342L389 226L412 250L401 366L276 384L256 404L236 384L111 366Z"/>
+    <path d="M248 256C224 228 180 224 150 232L157 326C188 320 224 324 248 342ZM264 256C288 228 332 224 362 232L355 326C324 320 288 324 264 342Z"/>
+    <path d="M256 92Q268 150 318 162Q268 174 256 232Q244 174 194 162Q244 150 256 92Z"/>
   </g>
 </svg>

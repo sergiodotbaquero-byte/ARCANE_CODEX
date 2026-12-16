@@ -1,9 +1,10 @@
-/* Arcane Codex — motor de búsqueda.
+/* Codex Hobby Center — motor de búsqueda.
    · Busca por nombre en español e inglés (todas las traducciones conocidas en Scryfall).
    · Tolera errores: tildes, mayúsculas, letras cambiadas/omitidas/sobrantes (Damerau-Levenshtein)
      y confusiones típicas del español por sonido (b/v, c/s/z, ll/y, h muda, g/j, qu/k...).
    · Entiende palabras pegadas o separadas ("contra hechizo" → "Contrahechizo").
    · Sintaxis de filtros al estilo Scryfall con alias en español: t:criatura c:verde mv<=3 ...
+   · Reconoce si la búsqueda está en español o en inglés, para mostrar los nombres en ese idioma.
    No depende del DOM: se puede probar en Node. */
 (function (root) {
   "use strict"
@@ -381,6 +382,156 @@
     }
     // donde: 1 nombre, 2 tipo, 3 texto, 4 efecto (concepto)
     return hayCompleta ? { puntos: pComp, donde: dComp, concepto: con } : { puntos: pTodo, donde: dTodo, concepto: con }
+  }
+
+  /* ------------------------------------------- idioma de la búsqueda */
+
+  // Casi todas las cartas son en inglés, así que la página las muestra en inglés salvo que la
+  // búsqueda esté en español. Para saberlo, cada palabra se busca en el vocabulario de las cartas
+  // (nombres, tipos, textos y jerga) de cada idioma y gana el que mejor la explica. Las palabras que
+  // están en los dos (dragon, angel, jace…) no deciden nada: ante la duda, inglés.
+  var SOLO_ES = new Set("de del la las el los y e o u al en un una unos unas con por para su sus se lo le les que".split(" "))
+  var SOLO_EN = new Set("the of an and to in on for with from at by or".split(" "))
+  var voces = null, armando = null
+  function sumarVoces(set, s) {
+    s.split(" ").forEach(function (t) { if (t && t !== "|") set.add(t) })
+  }
+  function vozDe(set, nombres) {
+    return { set: set, lista: Array.from(set).sort(), nombres: nombres.sort(), fon: null }
+  }
+  // El vocabulario se arma de a 60 cartas mientras quedaTiempo() lo permita, para que la página no
+  // se detenga; sin esa función, de una sola vez. Devuelve true cuando está completo.
+  function prepararVoces(quedaTiempo) {
+    if (voces) return true
+    var v = armando, posesivos = /([a-z]+)['’]s\b/gi, k, m
+    if (!v) {
+      v = armando = { i: 0, en: new Set(), es: new Set(), nomEN: [], nomES: [] }
+      sumarVoces(v.en, M.jergaEN)
+      sumarVoces(v.es, M.jergaES)
+      for (k in I.setNorm) sumarVoces(v.en, I.setNorm[k])
+      ;[M.tiposES, M.clavesES].forEach(function (tabla) {
+        for (var w in tabla) sumarVoces(v.es, norm(w)), sumarVoces(v.en, norm(tabla[w]))
+      })
+    }
+    var nombre = function (set, lista) {
+      return function (n) {
+        n = norm(n)
+        lista.push(n)
+        sumarVoces(set, n)
+      }
+    }
+    var nombreEN = nombre(v.en, v.nomEN), nombreES = nombre(v.es, v.nomES)
+    do {
+      for (var fin = Math.min(v.i + 60, D.cartas.length); v.i < fin; v.i++) {
+        var c = D.cartas[v.i]
+        c.n.split(" // ").forEach(nombreEN)
+        ;(c.es || []).forEach(function (x) { x.split(" // ").forEach(nombreES) })
+        sumarVoces(v.en, I.tipoEN[v.i])
+        sumarVoces(v.en, I.textoEN[v.i])
+        while ((m = posesivos.exec(c.n + " " + (c.x || "")))) sumarVoces(v.en, norm(m[1])) // Urza's → urza
+        if (c.te) sumarVoces(v.es, norm(c.te))
+        sumarVoces(v.es, I.textoNorm[v.i].slice(I.textoEN[v.i].length)) // textoNorm = inglés | español
+      }
+      if (v.i === D.cartas.length) {
+        voces = { en: vozDe(v.en, v.nomEN), es: vozDe(v.es, v.nomES) }
+        armando = null
+        return true
+      }
+    } while (!quedaTiempo || quedaTiempo())
+    return false
+  }
+  // ¿Algún texto de la lista (ordenada) empieza por q?
+  function esComienzo(lista, q) {
+    var a = 0, b = lista.length
+    while (a < b) {
+      var m = (a + b) >> 1
+      if (lista[m] < q) a = m + 1
+      else b = m
+    }
+    return a < lista.length && lista[a].lastIndexOf(q, 0) === 0
+  }
+  // Qué tan bien explica un idioma la palabra: 1 tal cual; algo menos si es el comienzo de otra
+  function explica(voz, q) {
+    if (voz.set.has(q) || (voz === voces.en && voz.set.has(q + "s"))) return 1
+    if (q.length >= 3 && esComienzo(voz.lista, q)) return q.length > 3 ? 0.8 : 0.9
+    // en español la palabra cambia de género: mágico / mágica, encantados / encantadas
+    var g = voz === voces.es && q.length >= 4 && /^(.+)([oa])(s?)$/.exec(q)
+    return g && voz.set.has(g[1] + (g[2] === "o" ? "a" : "o") + g[3]) ? 0.8 : 0
+  }
+  // Así no termina ni se escribe una palabra en español (ruby, moth, shock…), aunque no la conozcamos
+  var PARECE_EN = /[bcfghkmpqtvwxy]$|th|sh|ck|gh|wh|oo|ee/
+  // Con faltas de ortografía: 0,8 si suena igual; menos, según cuántas letras cambian
+  function explicaMal(voz, q) {
+    var tol = tolerancia(q.length), qf = fon(q), mejor = 0
+    if (!tol) return 0
+    if (!voz.fon) voz.fon = voz.lista.map(fon)
+    for (var i = 0; i < voz.lista.length; i++) {
+      if (voz.fon[i] === qf) return 0.8
+      var d = dist(q, voz.lista[i], tol)
+      if (d <= tol && 0.7 - d * 0.15 > mejor) mejor = 0.7 - d * 0.15
+    }
+    return mejor
+  }
+  // "es" si la búsqueda está en español (o pide cartas en español: lang:es); si no, "en"
+  function idioma(q) {
+    var en = 0, es = 0, pide = false, toks = []
+    trocear(q || "").forEach(function (t) {
+      if (t.tipo === "filtro" && t.clave === "idioma" && !t.neg && t.op !== "!=") {
+        var v = norm(t.valor).replace(/ /g, "")
+        if ((M.idiomaAlias[v] || v) === "es") pide = true
+      }
+      if (t.tipo !== "palabra" && t.tipo !== "frase") return
+      toks = toks.concat(tokens(t.valor))
+      // quien escribe tildes o eñes suele escribir en español (Séance o Jötun ganan igual: son palabras del inglés)
+      if (/[áéíóúñ¿¡]/i.test(t.valor)) es += 0.3
+    })
+    if (pide) return "es"
+    if (!toks.length) return "en"
+    if (!voces) prepararVoces()
+    // el nombre de una carta, o su comienzo, escrito tal cual
+    if (toks.length > 1) {
+      var todo = toks.join(" ")
+      if (esComienzo(voces.en.nombres, todo)) en += 1
+      if (esComienzo(voces.es.nombres, todo)) es += 1
+    }
+    toks.forEach(function (t, k) {
+      if (VACIAS.has(t)) {
+        // «de», «la», «the», «of»… son una pista; la última puede ser una palabra a medio escribir
+        if (k < toks.length - 1) {
+          if (SOLO_ES.has(t)) es += 0.3
+          else if (SOLO_EN.has(t)) en += 0.3
+        }
+        return
+      }
+      var a = explica(voces.en, t), b = explica(voces.es, t)
+      if (!a && !b) {
+        a = explicaMal(voces.en, t)
+        b = PARECE_EN.test(t) ? 0 : explicaMal(voces.es, t)
+      }
+      en += a
+      es += b
+    })
+    return es > en + 0.15 ? "es" : "en"
+  }
+
+  // ¿A esta carta la encontraron por su nombre en español y no por el de inglés?
+  function casa(q, t) {
+    if (q === t) return true
+    if (q.length < 3) return false
+    return t.lastIndexOf(q, 0) === 0 || fon(t) === fon(q) || (q.length >= 4 && dist(q, t, 1) <= 1)
+  }
+  function porEspanol(ci, texto) {
+    var c = D.cartas[ci]
+    if (!c.es || !c.es.length) return false
+    var toks = tokens(texto).filter(function (t) { return !VACIAS.has(t) })
+    var alguna = function (nombres) {
+      return nombres.some(function (n) {
+        return tokens(n).some(function (t) {
+          return toks.some(function (q) { return casa(q, t) })
+        })
+      })
+    }
+    return toks.length > 0 && !alguna([c.n]) && alguna(c.es)
   }
 
   // "¿Quisiste decir...?": nombres más parecidos por trigramas
@@ -1197,6 +1348,7 @@
     norm: norm, fon: fon, dist: dist, tokens: tokens, numero: numero,
     iniciar: iniciar, analizar: analizar, ejecutar: ejecutar, autocompletar: autocompletar,
     sugerencias: sugerencias, puntuarTexto: puntuarTexto, concepto: concepto,
+    idioma: idioma, prepararIdioma: prepararVoces, porEspanol: porEspanol,
     indice: function () { return I },
     nombres: function (i) { return I.nombres[i] },
     hermanos: function (o) { return (I.porOracle.get(o) || []).slice() },

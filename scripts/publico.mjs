@@ -1,4 +1,4 @@
-// Arcane Codex — qué archivos forman la página publicada.
+// Codex Hobby Center — qué archivos forman la página publicada.
 //
 // Lo usan el build (dist/) y el servidor local. Todo lo que no está en esta lista se queda en
 // tu equipo: los CSV del inventario (traen precios de compra), data/cache/, scripts/, README…

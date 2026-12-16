@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Arcane Codex — constructor del inventario.
+"""Codex Hobby Center — constructor del inventario.
 
 Lee los CSV de inventario que haya en la carpeta del proyecto (exportaciones de
 ManaBox o listas tipo "list_export"), consulta la API de Scryfall para enriquecer

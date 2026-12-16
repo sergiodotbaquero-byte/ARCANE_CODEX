@@ -1,4 +1,4 @@
-/* Arcane Codex — piezas visuales de la identidad «Grimorio nocturno» (carpeta SHAPE_IDENTITY):
+/* Codex Hobby Center — piezas visuales de la identidad de la marca (carpeta SHAPE_IDENTITY):
    el sello (logo), el astrolabio, cielos estrellados en canvas que reaccionan al puntero, cielos
    en CSS para superficies pequeñas, cintas con texto, contadores animados y el revelado al hacer
    scroll. Con «reducir movimiento» activado nada se anima: las estrellas quedan quietas. */
@@ -43,23 +43,35 @@
 
   /* ------------------------------------------------------------- el sello */
 
-  // Isotipo maestro (SHAPE_IDENTITY/assets/sigilum-isotipo.svg, caja de 512): anillo astrolabio,
-  // cuatro puntos cardinales, nodos diagonales, marco biselado con proporción de carta, estrella
-  // de cuatro puntas y núcleo de diamante calado. Sin símbolos de maná (regla de la marca).
+  // El sello del códice (SHAPE_IDENTITY/assets/codex-isotipo.svg, caja de 512): anillo astrolabio con
+  // cuatro puntos cardinales y nodos diagonales; adentro, un libro abierto de tapas biseladas con
+  // sus renglones y su remate en diamante y, encima, la estrella de cuatro puntas con el núcleo
+  // calado. Sin símbolos de maná ni emblemas de otras marcas (regla del manual).
   var SELLO = {
     cardinales: "M256 42V82M256 430V470M42 256H82M430 256H470",
     nodos: [[117.4, 117.4], [394.6, 117.4], [394.6, 394.6], [117.4, 394.6]],
-    marco: "190,116 322,116 356,150 356,362 322,396 190,396 156,362 156,150",
-    filete: "196,130 316,130 342,156 342,356 316,382 196,382 170,356 170,156",
-    estrella: "M256 158Q268 244 324 256Q268 268 256 354Q244 268 188 256Q244 244 256 158Z",
-    hueco: "M256 232L274 256L256 280L238 256Z",
-    nucleo: "M256 246L263 256L256 266L249 256Z",
+    tapas: "M124 232L138 220L146 338L244 352L256 364L268 352L366 338L374 220L388 232L380 350L272 366L256 382L240 366L132 350ZM256 360L268 378L256 396L244 378Z",
+    paginas: "M252 240C228 216 178 214 148 222L154 328C186 322 228 326 252 346ZM260 240C284 216 334 214 364 222L358 328C326 322 284 326 260 346Z",
+    renglones: "M170 250C194 246 222 248 236 258M172 274C196 270 222 272 236 282M174 298C198 294 222 296 236 306M342 250C318 246 290 248 276 258M340 274C316 270 290 272 276 282M338 298C314 294 290 296 276 306",
+    lomo: "M256 239V346",
+    estrella: "M256 106Q264 148 300 156Q264 164 256 206Q248 164 212 156Q248 148 256 106Z",
+    hueco: "M256 143L266 156L256 169L246 156Z",
+    nucleo: "M256 150L261 156L256 162L251 156Z",
+  }
+  // Para tamaños pequeños, el mismo dibujo con más aire entre las tapas y las páginas y la estrella
+  // maciza y un poco mayor: con la geometría maestra todo se junta en una mancha.
+  var SELLO_CHICO = {
+    tapas: "M118 234L135 219L143 339L244 354L256 366L268 354L369 339L377 219L394 234L386 354L272 371L256 388L240 371L126 354Z",
+    paginas: "M256 243C232 217 186 215 155 223L161 322C191 317 230 321 256 341C282 321 321 317 351 322L357 223C326 215 280 217 256 243Z",
+    lomo: "M256 243V341",
+    estrella: "M256 98Q266 144 304 153Q266 162 256 208Q246 162 208 153Q246 144 256 98Z",
   }
 
-  // o.tam: tamaño en px · o.titulo: nombre accesible (sin él es decorativo) · o.vivo: se traza al
-  // aparecer y la estrella respira · o.clase: clases extra. Los trazos claros usan currentColor;
-  // el anillo y el filete, --ac-logo-anillo (zafiro). En tamaños pequeños los trazos engruesan
-  // para no perderse y se omiten el anillo fino y el filete interior.
+  // o.tam: tamaño en px · o.titulo: nombre accesible (sin él es decorativo) · o.vivo: al aparecer
+  // se traza el anillo, se abre el libro y la estrella queda respirando · o.clase: clases extra.
+  // Los trazos claros usan currentColor; el anillo, --ac-logo-anillo (zafiro), y las páginas,
+  // --ac-logo-pagina. En tamaños pequeños los trazos engruesan para no perderse y se omiten el
+  // anillo fino, los renglones y el calado de la estrella.
   function logo(o) {
     o = o || {}
     var t = o.tam || 40
@@ -68,10 +80,8 @@
       return +Math.max(base, px * u).toFixed(1)
     }
     var detalle = t >= 56
-    var at = function (clase) {
-      var c = [clase, o.vivo ? "ac-trazo" : ""].filter(Boolean).join(" ")
-      return (c ? ' class="' + c + '"' : "") + (o.vivo ? ' pathLength="1"' : "")
-    }
+    var d = detalle ? SELLO : SELLO_CHICO
+    var trazo = o.vivo ? ' class="ac-trazo" pathLength="1"' : ""
     var azul = "var(--ac-logo-anillo, " + PALETA.zafiro + ")"
     var nodos = SELLO.nodos
       .map(function (p) {
@@ -83,20 +93,22 @@
       '<svg class="ac-logo' + (o.vivo ? " ac-logo-vivo" : "") + (o.clase ? " " + o.clase : "") + '" width="' + t + '" height="' + t +
       '" viewBox="36 36 440 440" fill="none" ' + aria + ">" +
       '<g class="ac-logo-orbita">' +
-      "<circle" + at("") + ' cx="256" cy="256" r="196" stroke="' + azul + '" stroke-width="' + g(5, 1.1) + '"/>' +
-      (detalle ? "<circle" + at("") + ' cx="256" cy="256" r="180" stroke="currentColor" stroke-opacity=".55" stroke-width="' + g(2, 0.7) + '"/>' : "") +
-      "<path" + at("") + ' d="' + SELLO.cardinales + '" stroke="currentColor" stroke-width="' + g(4, 1.2) + '" stroke-linecap="round"/>' +
+      "<circle" + trazo + ' cx="256" cy="256" r="196" stroke="' + azul + '" stroke-width="' + g(5, 1.1) + '"/>' +
+      (detalle ? "<circle" + trazo + ' cx="256" cy="256" r="180" stroke="currentColor" stroke-opacity=".55" stroke-width="' + g(2, 0.7) + '"/>' : "") +
+      "<path" + trazo + ' d="' + SELLO.cardinales + '" stroke="currentColor" stroke-width="' + g(4, 1.2) + '" stroke-linecap="round"/>' +
       '<g class="ac-logo-nodos" fill="currentColor" fill-opacity=".75">' + nodos + "</g></g>" +
-      (detalle ? "<polygon" + at("ac-logo-filete") + ' points="' + SELLO.filete + '" fill="' + azul + '" fill-opacity=".22" stroke="' + azul + '" stroke-width="' + g(3, 0.6) + '"/>' : "") +
-      "<polygon" + at("") + ' points="' + SELLO.marco + '" stroke="currentColor" stroke-width="' + g(8, 1.6) + '"/>' +
-      '<g class="ac-logo-chispa"><path d="' + SELLO.estrella + SELLO.hueco + '" fill="currentColor" fill-rule="evenodd"/>' +
-      '<path class="ac-logo-nucleo" d="' + SELLO.nucleo + '" fill="currentColor"/></g>' +
+      '<g class="ac-logo-libro"><path d="' + d.tapas + '" fill="currentColor"/>' +
+      '<path d="' + d.paginas + '" fill="var(--ac-logo-pagina, none)" stroke="currentColor" stroke-width="' + g(6.5, 1.15) + '" stroke-linejoin="round"/>' +
+      (detalle ? '<path d="' + SELLO.renglones + '" stroke="currentColor" stroke-opacity=".45" stroke-width="' + g(3, 0.7) + '" stroke-linecap="round"/>' : "") +
+      '<path d="' + d.lomo + '" stroke="currentColor" stroke-width="' + g(6, 1.3) + '"/></g>' +
+      '<g class="ac-logo-chispa"><path d="' + d.estrella + (detalle ? SELLO.hueco : "") + '" fill="currentColor" fill-rule="evenodd"/>' +
+      (detalle ? '<path class="ac-logo-nucleo" d="' + SELLO.nucleo + '" fill="currentColor"/>' : "") + "</g>" +
       "</svg>"
     )
   }
 
   // La estrella de cuatro puntas del sello como ícono suelto (separadores y adornos)
-  var CHISPA = "M12 1Q13.35 10.65 19.63 12Q13.35 13.35 12 23Q10.65 13.35 4.37 12Q10.65 10.65 12 1Z"
+  var CHISPA = "M12 1Q13.76 10.24 21.68 12Q13.76 13.76 12 23Q10.24 13.76 2.32 12Q10.24 10.24 12 1Z"
   function chispa(t, clase) {
     return (
       '<svg class="ac-chispa-ico' + (clase ? " " + clase : "") + '" width="' + t + '" height="' + t +
@@ -130,12 +142,14 @@
 
   // Fondo de cielo nocturno para superficies pequeñas: estrellas de pergamino, una niebla zafiro y
   // un resplandor cálido de cuero. La misma semilla da siempre el mismo cielo.
+  // o.libre: [x0, y0, x1, y1] en %, la zona del logo, donde no se pone ninguna estrella.
   function cieloCss(seed, o) {
     o = o || {}
-    var rnd = mulberry32(seed || 1), n = o.estrellas || 28, capas = []
+    var rnd = mulberry32(seed || 1), n = o.estrellas || 28, capas = [], l = o.libre
     for (var i = 0; i < n; i++) {
       var x = (rnd() * 100).toFixed(1), y = (rnd() * 100).toFixed(1)
       var r = 0.5 + 1.5 * Math.pow(rnd(), 3), a = (0.35 + 0.6 * rnd()).toFixed(2)
+      if (l && x > l[0] && x < l[2] && y > l[1] && y < l[3]) continue
       capas.push("radial-gradient(circle at " + x + "% " + y + "%, " + rgba(PALETA.pergamino, a) + " 0 " + r.toFixed(2) + "px, transparent " + (r + 0.9).toFixed(2) + "px)")
     }
     var nx = Math.round(18 + rnd() * 64), ny = Math.round(12 + rnd() * 50)
@@ -159,8 +173,9 @@
 
   // host: contenedor con position:relative (el canvas lo cubre). op: seed, densidad (1 = normal),
   // tinta (color de las estrellas), interactivo (luz de vela y constelaciones junto al puntero;
-  // tocar enciende una estrella), alEncender(), eventos (elemento que recibe el puntero) y
-  // fugaces (de vez en cuando cruza una estrella fugaz).
+  // tocar enciende una estrella), alEncender(), eventos (elemento que recibe el puntero),
+  // fugaces (de vez en cuando cruza una estrella fugaz) y despejar (elementos del logo: el manual
+  // pide aire a su alrededor, así que ahí no se pone ninguna estrella).
   function CampoEstelar(host, op) {
     op = op || {}
     var self = this
@@ -186,12 +201,19 @@
     function crear() {
       var r = mulberry32(op.seed || 1)
       var n = Math.round(clamp(((w * h) / 5200) * (op.densidad || 1), 16, 520))
+      var o = cv.getBoundingClientRect()
+      var logos = (op.despejar || []).map(function (e) {
+        var b = e.getBoundingClientRect(), aire = Math.min(24, b.height * 0.2)
+        return [b.left - o.left - aire, b.top - o.top - aire, b.right - o.left + aire, b.bottom - o.top + aire]
+      })
       estrellas = []
       for (var i = 0; i < n; i++) {
         var z = r() // profundidad: las cercanas son más grandes, más brillantes y se mueven más
-        estrellas.push({ x: r() * w, y: r() * h, z: z, r: 0.35 + Math.pow(z, 3) * 1.45, a: 0.22 + z * 0.62, ph: r() * 6.283, sp: 0.35 + r() * 1.3, cruz: z > 0.95, b: 0, bf: 0 })
+        var s = { x: r() * w, y: r() * h, z: z, r: 0.35 + Math.pow(z, 3) * 1.45, a: 0.22 + z * 0.62, ph: r() * 6.283, sp: 0.35 + r() * 1.3, cruz: z > 0.95, b: 0, bf: 0 }
+        var tapa = logos.some(function (l) { return s.x > l[0] && s.x < l[2] && s.y > l[1] && s.y < l[3] })
+        if (!tapa) estrellas.push(s)
       }
-      base = n
+      base = estrellas.length
     }
     function px(s) {
       return s.x + par.x * 14 * s.z
@@ -451,6 +473,8 @@
       eventos.addEventListener("pointerup", soltar)
     }
     medir()
+    // el logo cambia de tamaño cuando llega su letra
+    if (op.despejar && document.fonts) document.fonts.ready.then(medir)
 
     self.tinta = function (c) {
       tinta = c

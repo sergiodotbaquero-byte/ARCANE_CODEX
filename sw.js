@@ -1,4 +1,4 @@
-/* Arcane Codex — service worker de la app (PWA).
+/* Codex Hobby Center — service worker de la app (PWA).
    Guarda una copia de la página para que abra sin conexión y se pueda instalar.
    Siempre pide primero a la red: con internet se ven el inventario, los precios y el código
    más recientes; la copia guardada solo se usa cuando no hay conexión.
@@ -6,6 +6,8 @@
 
 var VERSION = "dev" // npm run build escribe aquí una huella del contenido publicado
 var ARCHIVOS = null // npm run build escribe aquí la lista de archivos publicados
+// Nombre de las copias guardadas. No cambió con la marca: es lo que permite encontrar y borrar las
+// que dejó la versión anterior en el navegador de cada visitante.
 var PREFIJO = "arcane-codex-"
 var CACHE = PREFIJO + VERSION
 
@@ -68,12 +70,14 @@ self.addEventListener("fetch", function (evento) {
     fetch(pedido)
       .then(function (respuesta) {
         if (respuesta.ok && respuesta.status === 200 && respuesta.type === "basic" && !respuesta.redirected) {
+          // la página es la misma con ?carta=… o ?q=…: se guarda una sola vez
+          var clave = pedido.mode === "navigate" ? pedido.url.replace(/[?#].*$/, "") : pedido
           var copia = respuesta.clone()
           evento.waitUntil(
             caches
               .open(CACHE)
               .then(function (cache) {
-                return cache.put(pedido, copia)
+                return cache.put(clave, copia)
               })
               .catch(function () {}),
           )
@@ -89,8 +93,8 @@ self.addEventListener("fetch", function (evento) {
               inicio ||
               new Response(
                 '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-                  '<title>Sin conexión · Arcane Codex</title><p style="font:16px system-ui;padding:24px">' +
-                  "Sin conexión. Abre Arcane Codex cuando vuelvas a tener internet.</p>",
+                  '<title>Sin conexión · Codex Hobby Center</title><p style="font:16px system-ui;padding:24px">' +
+                  "Sin conexión. Abre Codex Hobby Center cuando vuelvas a tener internet.</p>",
                 { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
               )
             )

@@ -1,4 +1,4 @@
-/* Arcane Codex — instalación como app (PWA).
+/* Codex Hobby Center — instalación como app (PWA).
    Registra el service worker cuando la página llega por https o desde localhost. Al abrir
    index.html con doble clic (file://) no hace nada y la página funciona igual que siempre.
    Si el navegador permite instalarla, muestra los botones «Instalar app» (data-instalar). */

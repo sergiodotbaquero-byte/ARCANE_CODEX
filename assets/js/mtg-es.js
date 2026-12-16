@@ -1,4 +1,4 @@
-/* Arcane Codex — vocabulario de Magic en español.
+/* Codex Hobby Center — vocabulario de Magic en español.
    Traducciones de colores, tipos, habilidades, formatos y alias de búsqueda.
    Las claves de los diccionarios van normalizadas: minúsculas y sin tildes. */
 (function () {
@@ -275,6 +275,18 @@
       frases: ["muele", "mills", "mill a", "mill two", "mill three", "mill four", "mill five", "mill x", "mill that many", "cartas de su biblioteca en su cementerio", "cartas de tu biblioteca en tu cementerio", "of their library into their graveyard", "of your library into your graveyard"],
     },
   ]
+
+  // Jerga de los jugadores que no sale impresa en las cartas: ayuda a saber en qué idioma buscan.
+  M.jergaES =
+    "contrahechizo contrahechizos contrarrestar contrarresta contrarrestan tutores tutorear tutear rampa rampeo rampear " +
+    "aceleracion acelerar remocion remociones remover eliminacion matar quitar limpiamesa limpiamesas limpia mesa barrida " +
+    "barridas robo robar ventaja cartas carta reanimar reanimacion revivir resucitar quemar quemazon dano directo milear " +
+    "molienda moler mazo mazos comandante tierras hechizos criaturas ficha fichas barata baratas brillante"
+  M.jergaEN =
+    "counterspell counterspells counter tutor ramp removal kill spell wrath boardwipe board wipe sweeper card cards draw " +
+    "advantage reanimator reanimate burn mill automill self deck decks commander lands spells creatures token tokens foil " +
+    // se escriben igual en español: con ellas solas no basta para decir que buscan en español
+    "andromeda ante aurora azur brutal canon drone honor lava materia mortal multicolor mysidia post rival solo vapor vital"
 
   window.AC_MTG = M
 })()

@@ -1,11 +1,12 @@
-# Arcane Codex · tienda de cartas sueltas de Magic
+# Codex Hobby Center · tienda de cartas sueltas de Magic
 
 Página estática (HTML, CSS y JavaScript sin dependencias) para vender las cartas del inventario.
 El diseño sigue la identidad visual de la marca (ver «Identidad visual»); los datos de cada carta vienen de Scryfall.
 Se maneja con Node.js (sin paquetes que instalar), se publica en Netlify y se instala como app.
 
-- **Buscador en español** que tolera tildes, mayúsculas y errores de ortografía (`eskeleto`, `berdiguardian`, `contra hechiso`).
-- **Filtros de Scryfall**: color, identidad, tipo, valor de maná, rareza, edición, formato, fuerza/resistencia, habilidades, acabado, idioma, precio, artista, año, borde, marco y más, en un panel o escritos en la barra de búsqueda.
+- **Buscador en inglés y en español** que tolera tildes, mayúsculas y errores de ortografía (`eskeleto`, `berdiguardian`, `contra hechiso`). Las cartas salen en inglés, salvo que la búsqueda esté en español.
+- **Filtros de Scryfall**: color, identidad, tipo, valor de maná, rareza, edición, formato, fuerza/resistencia, habilidades, acabado, idioma, precio, artista, año, borde, marco y más, en un menú desplegable o escritos en el buscador.
+- **Cada carta tiene su propia página**: se mira en una vista rápida o se abre en otra pestaña, y el carrito es el mismo en todas.
 - **Compra como en TOP DECK**: cada impresión es una sola carta en la vitrina (con sus versiones de acabado, estado e idioma), se agrega con la bolsa y vuela al carrito; la ficha se gira y se voltea, y el selector de cantidad avisa cuando no quedan más copias. Ver «Cómo compran los clientes».
 - **Pedido sin cuentas**: el cliente escribe sus datos y elige la entrega, y el pedido sale escrito por WhatsApp (o se copia para pegarlo en cualquier chat), con un recibo y su número.
 - **App instalable (PWA)**: se instala en el teléfono o el computador y abre sin conexión con la última copia.
@@ -107,18 +108,21 @@ No hace falta regenerar el inventario después de editar este archivo.
 
 La experiencia de compra viene de la tienda TOP DECK (que a su vez partió de componentes de [21st.dev](https://21st.dev)), reescrita sin dependencias en `assets/js/compra.js`:
 
-1. **Vitrina**: una carta por impresión. Muestra precio «desde» si sus versiones cuestan distinto, los estados e idiomas que hay, el ilustrador y cuántas copias quedan. Con mouse se inclina hacia el puntero con un reflejo de vela; las más buscadas (EDHREC y precio) tienen un aura detrás.
-2. **Bolsa**: agrega la versión más barata que quede libre. Una carta boca abajo, con el dorso de Arcane Codex, vuela en arco hasta el botón del carrito.
-3. **Ficha**: la carta se arrastra para girarla y un toque la voltea (las de dos caras muestran su reverso; las demás, el dorso de la casa). Debajo se elige el acabado y, si hay varias, la versión de estado e idioma. La cantidad no pasa de las copias libres: en el límite el selector tiembla y dice por qué. Al agregar, la ficha se cierra y la carta vuela al carrito.
-4. **Carrito**: cada línea tiene su selector (en cero se quita, con «Deshacer») y papelera. El total rueda hasta el valor nuevo.
-5. **Finalizar pedido**: nombre, celular y correo opcional; envío a domicilio (dirección y ciudad) o entrega en persona; notas. Si el cliente lo pide, sus datos quedan guardados solo en su navegador. El pedido sale por WhatsApp, o se copia si `whatsapp` está vacío.
-6. **Recibo**: número del pedido, los pasos que siguen y un tiquete con lo que pidió. «Ver tu último pedido» lo vuelve a abrir desde el carrito vacío.
+1. **Vitrina**: una carta por impresión, centradas en la página. Muestra precio «desde» si sus versiones cuestan distinto, los estados e idiomas que hay, el ilustrador y cuántas copias quedan. Con mouse se inclina hacia el puntero con un reflejo de vela; las más buscadas (EDHREC y precio) tienen un aura detrás.
+2. **Bolsa**: agrega la versión más barata que quede libre. Una carta boca abajo, con el dorso de la casa, vuela en arco hasta el botón del carrito.
+3. **Vista rápida u otra pestaña**: un clic en la carta abre su ficha ahí mismo. Con la rueda del ratón, `Ctrl` + clic o el botón de la flecha se abre en otra pestaña, en su propia página (`?carta=fdn-192`: edición y número), que también se puede compartir o guardar en favoritos. Lo que se agrega en una pestaña aparece en las demás.
+4. **Ficha**: la carta se arrastra para girarla y un toque la voltea (las de dos caras muestran su reverso; las demás, el dorso de la casa). Debajo se elige el acabado y, si hay varias, la versión de estado e idioma. La cantidad no pasa de las copias libres: en el límite el selector tiembla y dice por qué. Al agregar, la carta vuela al carrito y la vista rápida se cierra; la página propia sigue abierta.
+5. **Carrito**: cada línea tiene su selector (en cero se quita, con «Deshacer») y papelera. El total rueda hasta el valor nuevo.
+6. **Finalizar pedido**: nombre, celular y correo opcional; envío a domicilio (dirección y ciudad) o entrega en persona; notas. Si el cliente lo pide, sus datos quedan guardados solo en su navegador. El pedido sale por WhatsApp, o se copia si `whatsapp` está vacío.
+7. **Recibo**: número del pedido, los pasos que siguen y un tiquete con lo que pidió. «Ver tu último pedido» lo vuelve a abrir desde el carrito vacío.
 
 No hay pasarela de pago: el pago y la entrega se acuerdan por mensaje.
 
 ## Cómo buscan los clientes
 
-**Por nombre**, en español o en inglés. Se aceptan errores según el largo de la palabra: ninguno hasta 3 letras, 1 hasta 5, 2 hasta 9 y 3 en palabras más largas. Además se comparan por sonido (b/v, c/s/z, h muda, ll/y, g/j, qu/k), se aceptan palabras partidas o pegadas («spider woman», «contra hechizo») y, mientras se escribe, el autocompletado sugiere la carta. Si nada coincide, aparece «¿Quisiste decir…?» y un botón para pedir que la consigan.
+**Por nombre**, en inglés o en español. Casi todas las cartas del inventario son en inglés, así que así se muestran: nombre, tipo y texto. Si la búsqueda está en español («relámpago», «esqueleto», «contrahechizo»), la página lo reconoce y muestra las cartas en español, con el nombre en inglés debajo y primero las copias impresas en español. Cuando una palabra existe en los dos idiomas («dragon», «angel») gana el inglés. El botón **EN / ES** de los resultados cambia los nombres de esa búsqueda, y la ficha tiene el suyo. En el carrito y en el pedido los nombres van siempre en inglés.
+
+Se aceptan errores según el largo de la palabra: ninguno hasta 3 letras, 1 hasta 5, 2 hasta 9 y 3 en palabras más largas. Además se comparan por sonido (b/v, c/s/z, h muda, ll/y, g/j, qu/k), se aceptan palabras partidas o pegadas («spider woman», «contra hechizo») y, mientras se escribe, el autocompletado sugiere la carta. Si nada coincide, aparece «¿Quisiste decir…?» y un botón para pedir que la consigan.
 
 **Por lo que hace la carta**: `contrahechizo`, `tutor`, `rampa`, `removal`, `limpiamesa`, `robo`, `reanimar`, `burn`, `mill`. La lista está en `M.conceptos`, dentro de `assets/js/mtg-es.js`, y se le pueden agregar más.
 
@@ -138,7 +142,7 @@ No hay pasarela de pago: el pago y la entrega se acuerdan por mensaje.
 | `e:fdn`, `set:hobbit` | Edición por código o por nombre |
 | `lang:es`, `stock>=2`, `prohibida:commander`, `produce:g`, `m:{G}{G}`, `a:"john avon"` | Idioma, copias, prohibidas, maná que produce, coste, artista |
 
-El botón **Sintaxis** del catálogo muestra la lista completa, con ejemplos que se prueban con un toque.
+La página no explica estos filtros, para no llenar el buscador de texto: son un atajo para quien ya usa Scryfall. Casi todos están también en el menú **Filtros**.
 
 ## Publicarla en internet
 
@@ -163,13 +167,15 @@ Los íconos de la app llevan el sello de la marca. Para volver a dibujarlos (por
 
 ## Identidad visual
 
-La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (estilo «grimorio nocturno»; esa carpeta no se publica):
+La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (esa carpeta no se publica):
 
-- **Sello**: anillo de astrolabio, puntos cardinales, marco biselado con proporción de carta y estrella de cuatro puntas. Se dibuja en código (`assets/js/magia.js`); el ícono de la pestaña es `assets/icons/sello.svg`.
+- **Nombre**: `CODEX` manda y `HOBBY CENTER` va debajo de un filete, tres veces más pequeño (clase `.ac-rotulo`). La sigla es `CHC`; como nombre de la app instalada se usa solo `Codex`. El que sale en los pedidos, el recibo y el título de la pestaña es `tienda`, en `assets/js/config.js`.
+- **Sello**: un códice abierto de tapas biseladas bajo una estrella de cuatro puntas, dentro de un anillo de astrolabio. Se dibuja en código (`assets/js/magia.js`), con una versión más simple para tamaños pequeños; el ícono de la pestaña es `assets/icons/sello.svg`.
 - **Cinco colores y ninguno más**: Midnight Arcane `#0B1D3A` (fondo), Sapphire Codex `#163A63`, Obsidian Slate `#2E2A28`, Grimoire Leather `#5B3A2B` y Aged Parchment `#E7DCCF` (el texto sobre fondos oscuros).
 - **Tipografías**: Cinzel para títulos, Cormorant Garamond para citas, Plus Jakarta Sans para la interfaz y JetBrains Mono para datos técnicos.
 - **Dos modos**: noche (por defecto) y pergamino, con el botón de sol y luna.
-- **Toque mágico**: un cielo estrellado que reacciona al puntero (constelaciones, luz de vela y estrellas fugaces; al tocarlo se encienden estrellas), el sello que se traza solo, un astrolabio que gira, una banda de cuero con costura y reflejos de luz en botones y cartas. Con «reducir movimiento» activado en el sistema, todo queda quieto.
+- **Cuero**: la barra de desplazamiento es un cinturón cosido, con sus agujeros y una hebilla que corre por él (en Firefox, que no deja dibujarla, conserva los colores). La página no lleva marco.
+- **Toque mágico**: un cielo estrellado que reacciona al puntero (constelaciones, luz de vela y estrellas fugaces; al tocarlo se encienden estrellas), el sello que se traza solo mientras el libro se abre, un astrolabio que gira, una banda de cuero con costura y reflejos de luz en botones y cartas. Con «reducir movimiento» activado en el sistema, todo queda quieto.
 
 ## Archivos
 
@@ -178,11 +184,11 @@ La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (estilo «gr
 | `index.html` | Estructura de la página |
 | `assets/css/estilos.css` | Diseño con la identidad de la marca, modos noche y pergamino, y adaptación a teléfono |
 | `assets/js/config.js` | Ajustes de la tienda |
-| `assets/js/mtg-es.js` | Vocabulario de Magic en español: tipos, habilidades, colores, formatos y búsqueda por efecto |
-| `assets/js/busqueda.js` | Motor de búsqueda (tolerancia a errores, sintaxis, filtros) |
+| `assets/js/mtg-es.js` | Vocabulario de Magic en español: tipos, habilidades, colores, formatos, búsqueda por efecto y jerga de cada idioma |
+| `assets/js/busqueda.js` | Motor de búsqueda (tolerancia a errores, filtros escritos, idioma de la búsqueda) |
 | `assets/js/magia.js` | Sello, astrolabio, cielos estrellados, cintas y efectos |
 | `assets/js/compra.js` | Piezas de la compra: selector de cantidad, carta que vuela al carrito, carta 3D de la ficha, inclinación de la vitrina, cifras que ruedan y código de barras del recibo |
-| `assets/js/app.js` | Catálogo, ficha de carta, carrito, finalizar pedido y recibo, destacadas y ediciones |
+| `assets/js/app.js` | Catálogo, filtros, ficha de carta (vista rápida y página propia), carrito, finalizar pedido y recibo, destacadas y ediciones |
 | `assets/js/pwa.js` | Registra el service worker y muestra «Instalar app» |
 | `assets/icons/` | Íconos de la app (generados con `npm run iconos`) y el sello de la pestaña (`sello.svg`) |
 | `manifest.webmanifest` | Nombre, colores e íconos de la app instalable |
@@ -200,4 +206,4 @@ La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (estilo «gr
 | `scripts/iconos.mjs` | Dibuja los íconos de la app |
 | `dist/` | Versión publicable que arma el build (no va al repositorio) |
 
-Magic: The Gathering, sus símbolos de maná y los nombres de las cartas son propiedad de Wizards of the Coast. Las imágenes, los textos y los precios de referencia provienen de [Scryfall](https://scryfall.com). Arcane Codex no está afiliado a ninguno de los dos.
+Magic: The Gathering, sus símbolos de maná y los nombres de las cartas son propiedad de Wizards of the Coast. Las imágenes, los textos y los precios de referencia provienen de [Scryfall](https://scryfall.com). Codex Hobby Center no está afiliado a ninguno de los dos.

@@ -1,9 +1,10 @@
-/* Arcane Codex — la tienda: catálogo, buscador, filtros, ficha de carta, carrito,
+/* Codex Hobby Center — la tienda: catálogo, buscador, filtros, ficha de carta, carrito,
    destacadas, ediciones y piezas visuales (sello, cielos estrellados, modos noche y pergamino). */
 (function () {
   "use strict"
 
   var CFG = window.AC_CONFIG || {}
+  var TIENDA = CFG.tienda || "Codex Hobby Center"
   var M = window.AC_MTG
   var D = window.AC_DATA
   var B = window.AC_BUSQUEDA
@@ -11,6 +12,8 @@
   var K = window.AC_COMPRA // piezas de la compra (assets/js/compra.js)
   var esc = V.esc
   var raiz = document.getElementById("raiz")
+  // ?carta=… : esta pestaña muestra una sola carta (index.html lo marca antes de pintar)
+  var vistaCarta = document.documentElement.dataset.vista === "carta"
   function $(s, r) {
     return (r || document).querySelector(s)
   }
@@ -102,25 +105,7 @@
     el.replaceWith(b)
   })
 
-  // cintas con texto
-  $$('[data-cinta="texto"]').forEach(function (el) {
-    el.innerHTML = V.marquesina(el.dataset.texto, { grande: el.hasAttribute("data-grande"), reversa: el.hasAttribute("data-reversa"), duracion: el.hasAttribute("data-grande") ? 30 : 22 })
-  })
-  $("#tarjetaCinta").innerHTML = V.marquesina("arcane codex", { duracion: 18 })
-
-  // las cintas se inclinan con el puntero
-  var escenario = $("#escenario")
-  if (escenario && !V.reducido) {
-    escenario.addEventListener("pointermove", function (e) {
-      var r = escenario.getBoundingClientRect()
-      escenario.style.setProperty("--mx", (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3))
-      escenario.style.setProperty("--my", (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3))
-    })
-    escenario.addEventListener("pointerleave", function () {
-      escenario.style.setProperty("--mx", "0")
-      escenario.style.setProperty("--my", "0")
-    })
-  }
+  $("#tarjetaCinta").innerHTML = V.marquesina(TIENDA, { duracion: 24 })
 
   // banda de cuero: la luz de vela sigue al puntero
   var banda = $("#banda")
@@ -140,14 +125,15 @@
     encendidas++
     $("#encendidas").textContent = "· " + encendidas + (encendidas === 1 ? " encendida" : " encendidas")
   }
-  cielosTema.push(new V.CampoEstelar($("#cielo"), { seed: 102, densidad: 1, tinta: tintaCielo(), eventos: $("#inicio"), fugaces: true, alEncender: alEncender }))
-  $$('[data-cinta="estrellas"]').forEach(function (el, i) {
-    new V.CampoEstelar(el, { seed: 104 + i, densidad: 2.2, interactivo: false })
-  })
-  new V.CampoEstelar($("#bandaPie"), { seed: 106, densidad: 1.3, fugaces: true, alEncender: alEncender })
+  if (!vistaCarta) cielosTema.push(new V.CampoEstelar($("#cielo"), { seed: 102, densidad: 1, tinta: tintaCielo(), eventos: $("#inicio"), fugaces: true, alEncender: alEncender, despejar: $$(".ac-hero-title, .ac-hero-sello .ac-logo") }))
+  new V.CampoEstelar($("#bandaPie"), { seed: 106, densidad: 1.3, fugaces: true, alEncender: alEncender, despejar: $$("#bandaPie .ac-rotulo") })
   new V.CampoEstelar($("#carritoCabeza"), { seed: 107, densidad: 1.6, interactivo: false })
 
   /* ========================================================= navegación */
+
+  // en la pestaña de una carta, los enlaces a las secciones llevan a la página completa
+  var PAGINA = vistaCarta ? location.pathname : ""
+  if (vistaCarta) $$('a[href^="#"]').forEach(function (a) { a.setAttribute("href", PAGINA + a.getAttribute("href")) })
 
   var menuBtn = $("#btnMenu"), menu = $("#menuMovil")
   function cerrarMenu() {
@@ -267,17 +253,43 @@
 
   /* ------------------------------------------------- utilidades de carta */
 
-  var idiomaNombres = almacen.leer("ac-nombres", "es") === "en" ? "en" : "es"
+  // En Magic casi todas las cartas son en inglés: así se muestran siempre, salvo que la búsqueda
+  // esté en español (lo reconoce AC_BUSQUEDA.idioma) o que la persona lo pida con el botón EN/ES.
+  var idiomaVista = "en"
+  function nombreEn(c, l) {
+    return l === "es" && c.es && c.es[0] ? c.es[0] : c.n
+  }
+  // El segundo nombre: en español, el original en inglés; si la copia física es de otro idioma,
+  // el nombre que trae impreso; si no, ninguno.
+  function subnombreEn(c, l) {
+    if (nombreEn(c, l) !== c.n) return c.n
+    return c.lang !== "en" && c.pn && c.pn !== c.n ? c.pn : ""
+  }
   function nombre(c) {
-    if (idiomaNombres === "es" && c.es && c.es[0]) return c.es[0]
-    return c.n
+    return nombreEn(c, idiomaVista)
   }
-  function subnombre(c) {
-    var n = nombre(c)
-    if (n !== c.n) return c.n
-    if (c.es && c.es[0] && c.es[0] !== c.n) return c.es[0]
-    return ""
+
+  // La dirección propia de una carta: su edición y su número (y el idioma, si no es inglés). Con
+  // ella se abre en otra pestaña, se comparte o se guarda en favoritos: ?carta=fdn-212
+  function claveCarta(c) {
+    return c.s + "-" + c.cn + (c.lang && c.lang !== "en" ? "-" + c.lang : "")
   }
+  function claveVersion(p) {
+    return [p.f, p.cd, p.lg].join("-").toLowerCase()
+  }
+  function enlaceCarta(i, l) {
+    var p = P[i]
+    return "?carta=" + encodeURIComponent(claveCarta(C[p.c])) + (porCarta[p.c][0] !== i ? "&v=" + claveVersion(p) : "") + (l === "es" ? "&nombres=es" : "")
+  }
+  var PESTANA = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L7.8 8.2M11.8 9.6v3.9H2.5V4.2h3.9"/></svg>'
+  function botonPestana(url, n) {
+    return '<a class="ac-abrir" href="' + esc(url) + '" target="_blank" rel="noopener" aria-label="Abrir ' + esc(n) + ' en otra pestaña" title="Abrir en otra pestaña">' + PESTANA + "</a>"
+  }
+  // Ctrl, ⌘, Mayús o Alt con el clic: el enlace se deja al navegador, que abre otra pestaña o ventana
+  function paraElNavegador(e) {
+    return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey
+  }
+
   function imagen(c, tam, cara) {
     if (!c.img) return ""
     var id = c.id
@@ -336,8 +348,7 @@
   var nSets = Object.keys(SETS).length
   $("#heroNumero").textContent = total.toLocaleString("es-CO")
   $("#navNumero").textContent = cartasTxt(total)
-  $("#escenarioNumero").textContent = oracles.size
-  $("#credito").textContent = "Arcane Codex · Inventario del " + fechaLarga(D.generado)
+  $("#credito").textContent = TIENDA + " · Inventario del " + fechaLarga(D.generado)
   $("#catalogoTotal").textContent = cartasTxt(total) + " en stock"
   var fechaCat = $("#catalogoFecha")
   fechaCat.textContent = "Precios del " + fechaLarga(preciosAlDia ? PR.fecha : D.generado)
@@ -355,7 +366,7 @@
     var legal = $(".ac-legal")
     if (legal) legal.textContent += " Los precios en pesos usan la TRM certificada por la Superintendencia Financiera de Colombia (datos.gov.co)."
   }
-  $("#copy").textContent = "© " + new Date().getFullYear() + " Arcane Codex"
+  $("#copy").textContent = "© " + new Date().getFullYear() + " " + TIENDA
   var stats = [
     [total, "Cartas en stock"],
     [oracles.size, "Cartas distintas"],
@@ -419,8 +430,10 @@
       case "stock": cmp = function (x, y) { return P[y.i].q - P[x.i].q || porPrecio(x, y) }; break
       case "nuevas": cmp = function (x, y) { return (P[y.i].ad || "").localeCompare(P[x.i].ad || "") || porPrecio(x, y) }; break
       default:
+        // entre las impresiones de una misma carta van primero las copias en el idioma de la búsqueda
+        var ajena = function (x) { return P[x.i].lg === idiomaVista ? 0 : 1 }
         cmp = hayTexto
-          ? function (x, y) { return y.s - x.s || popularidad(C[P[x.i].c]) - popularidad(C[P[y.i].c]) || porPrecio(x, y) }
+          ? function (x, y) { return y.s - x.s || popularidad(C[P[x.i].c]) - popularidad(C[P[y.i].c]) || ajena(x) - ajena(y) || porPrecio(x, y) }
           : porPrecio
     }
     if (hayTexto && estado.orden !== "relevancia") {
@@ -460,9 +473,12 @@
 
   // Una impresión del catálogo con las versiones que pasan los filtros, como la vitrina de TOP DECK:
   // precio «desde» si cuestan distinto, los estados e idiomas que hay y la bolsa para agregar rápido.
-  // Un clic en la carta abre la ficha para elegir la versión. Detrás, un aura según qué tan buscada es.
+  // Un clic en la carta abre la vista rápida para elegir la versión; con la rueda del ratón, Ctrl o el
+  // botón de la flecha se abre en otra pestaña. Detrás, un aura según qué tan buscada es.
   function tarjeta(g, k) {
-    var items = g.items, c = C[g.c], n = nombre(c), sub = subnombre(c), src = imagen(c, "normal"), icono = iconoSet(c.s)
+    var items = g.items, c = C[g.c], n = nombre(c), src = imagen(c, "normal"), icono = iconoSet(c.s)
+    // si la búsqueda en inglés dio con ella por su nombre en español, se muestra para que se entienda
+    var sub = subnombreEn(c, idiomaVista) || (g.d === 1 && estado.texto && idiomaVista === "en" && B.porEspanol(g.c, estado.texto) ? c.es[0] : "")
     var mejor = items[0], copias = 0, usd = 0
     items.forEach(function (i) {
       var p = P[i]
@@ -474,18 +490,18 @@
     var foils = items.filter(function (i) { return P[i].f !== "n" }).length
     var estados = unicos(items.map(function (i) { return P[i].cd }))
     var idiomas = unicos(items.map(function (i) { return P[i].lg }))
-    var aura = brillo(c, usd), donde = g.d
+    var aura = brillo(c, usd), donde = g.d, url = enlaceCarta(mejor, idiomaVista)
     return (
       '<article class="ac-tile" style="animation-delay:' + (k % 12) * 28 + 'ms">' +
       '<div class="ac-tile-arte">' + (aura ? '<span class="ac-aura" data-glow="' + aura + '" aria-hidden="true"></span>' : "") +
-      '<button type="button" class="ac-tile-img" data-ficha="' + mejor + '" data-foil="' + (foils === items.length) + '"' + (aura ? ' data-glow="' + aura + '"' : "") + ' aria-label="Ver ficha de ' + esc(n) + '">' +
+      '<a class="ac-tile-img" href="' + esc(url) + '" data-ficha="' + mejor + '" data-foil="' + (foils === items.length) + '"' + (aura ? ' data-glow="' + aura + '"' : "") + ' draggable="false" tabindex="-1" aria-label="Vista rápida de ' + esc(n) + '">' +
       (src ? '<img src="' + src + '" alt="" loading="lazy" decoding="async" width="244" height="340">' : marcador(c)) +
       '<span class="ac-glare" aria-hidden="true"></span>' +
       (foils ? '<span class="ac-tile-badges"><span class="ac-tag ac-tag-foil">' + (foils === items.length ? "Foil" : "También foil") + "</span></span>" : "") +
-      "</button></div>" +
+      "</a></div>" +
       '<div class="ac-tile-body">' +
       '<div class="ac-tile-top"><span class="ac-set" title="' + esc(nombreSet(c.s)) + '">' + (icono ? '<img src="' + icono + '" alt="" loading="lazy">' : "") + "<span>" + esc(c.s) + " · " + esc(c.cn) + '</span></span><span class="ac-rar" data-r="' + c.r + '" title="' + M.rarezas[c.r] + '"></span></div>' +
-      '<h3 class="ac-tile-name"><button type="button" data-ficha="' + mejor + '">' + esc(n) + "</button></h3>" +
+      '<h3 class="ac-tile-name"><a href="' + esc(url) + '" data-ficha="' + mejor + '">' + esc(n) + "</a></h3>" +
       (sub ? '<p class="ac-tile-sub">' + esc(sub) + "</p>" : "") +
       (c.a ? '<p class="ac-tile-ilus" title="Ilustración de ' + esc(c.a) + '">Ilus. ' + esc(c.a) + "</p>" : "") +
       '<div class="ac-tags">' +
@@ -494,7 +510,7 @@
       (donde === 2 ? '<span class="ac-tag ac-tag-match">en el tipo</span>' : donde === 3 ? '<span class="ac-tag ac-tag-match">en el texto</span>' : donde === 4 ? '<span class="ac-tag ac-tag-match">por su efecto</span>' : "") +
       "</div>" +
       '<div class="ac-tile-foot"><span class="ac-price">' + (precios > 1 ? "<small>Desde</small>" : "") + formato(P[mejor].$) + '</span><span class="ac-stock">' + cantidadTxt(copias) + "</span>" +
-      botonBolsa(items, n) + "</div>" +
+      botonPestana(url, n) + botonBolsa(items, n) + "</div>" +
       "</div></article>"
     )
   }
@@ -516,8 +532,15 @@
     return lista
   }
 
+  // Cuántas cartas caben por fila lo decide la hoja de estilos; se mide solo cuando cambia el ancho
+  var fila = 1
+  function medirFila() { fila = parseInt(getComputedStyle(grid).getPropertyValue("--col"), 10) || 1 }
+  medirFila()
+  if (window.ResizeObserver) new ResizeObserver(medirFila).observe(grid)
+
   function mostrarMas() {
-    var desde = estado.mostrados, hasta = Math.min(estado.grupos.length, desde + PAG)
+    // de a filas completas, para que la última no quede a medias mientras se siguen cargando
+    var desde = estado.mostrados, hasta = Math.min(estado.grupos.length, Math.ceil((desde + PAG) / fila) * fila)
     var html = ""
     for (var k = desde; k < hasta; k++) html += tarjeta(estado.grupos[k], k)
     grid.insertAdjacentHTML("beforeend", html)
@@ -526,9 +549,38 @@
     masBtn.textContent = "Cargar más (" + (estado.grupos.length - hasta).toLocaleString("es-CO") + ")"
   }
 
+  // El idioma lo decide cada búsqueda. El botón EN/ES lo cambia para esa misma búsqueda; la
+  // siguiente vuelve a decidir sola.
+  var idiomaElegido = null
+  function decidirIdioma() {
+    if (idiomaElegido && idiomaElegido.q === estado.q) return idiomaElegido.l
+    idiomaElegido = null
+    var pedidos = estado.panel.idiomas
+    return pedidos.length === 1 && pedidos[0] === "es" ? "es" : B.idioma(estado.q)
+  }
+  var botonesIdioma = $$("[data-idioma-nombres]")
+  botonesIdioma.forEach(function (b) {
+    b.addEventListener("click", function () {
+      idiomaElegido = { q: estado.q, l: b.dataset.idiomaNombres }
+      buscar()
+    })
+  })
+
+  // Una búsqueda o un filtro nuevos se ven desde la primera carta, aunque la página estuviera más abajo.
+  // Arriba queda fija la barra de búsqueda o, en el teléfono, solo el encabezado (64 px).
+  var barra = $("#barra"), resultados = $("#resultados")
+  function sobraArriba() {
+    return Math.max(64, barra.getBoundingClientRect().bottom) + 12 - resultados.getBoundingClientRect().top
+  }
+
   function buscar() {
+    // se mide antes de cambiar nada, para no obligar al navegador a acomodar la página dos veces
+    var abajo = sobraArriba() > 16
     var a = B.analizar(estado.q)
     var r = B.ejecutar(a, estado.panel)
+    estado.texto = a.grupos.map(function (g) { return g.texto }).join(" ").trim()
+    idiomaVista = decidirIdioma()
+    botonesIdioma.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.idiomaNombres === idiomaVista)) })
     ordenar(r, a)
     estado.analisis = a
     estado.res = r
@@ -551,6 +603,7 @@
       pintarVacio(a)
     }
     $("#limpiarQ").hidden = !estado.q
+    if (abajo) window.scrollBy({ top: -sobraArriba(), behavior: "instant" })
     try {
       var url = new URL(location.href)
       if (estado.q) url.searchParams.set("q", estado.q)
@@ -573,15 +626,15 @@
       else if (x.d === 4) efecto++
     })
     var otras = r.length - nombreCoincide - efecto
-    var con = B.concepto(g.texto)
-    var partes = []
-    if (otras) partes.push(otras + " por tipo o texto")
-    if (efecto && con) partes.push(efecto + " que " + con.etiqueta)
+    var con = B.concepto(g.texto), partes = []
+    if (nombreCoincide) partes.push(nombreCoincide.toLocaleString("es-CO") + " por nombre")
+    if (efecto && con) partes.push(efecto.toLocaleString("es-CO") + " que " + con.etiqueta)
+    if (otras) partes.push(otras.toLocaleString("es-CO") + " por tipo o texto")
     el.textContent = nombreCoincide
-      ? "Buscando “" + g.texto + "” en nombres en español e inglés" + (partes.length ? " · también " + partes.join(" y ") : "")
+      ? partes.length > 1 ? partes.join(" · ") : ""
       : efecto && con
-        ? "Mostrando cartas que " + con.etiqueta + " (“" + g.texto + "”)" + (otras ? " · " + otras + " más por tipo o texto" : "")
-        : "Ningún nombre coincide con “" + g.texto + "”: mostrando cartas que lo tienen en el tipo o el texto"
+        ? "Cartas que " + con.etiqueta + (otras ? " · " + otras.toLocaleString("es-CO") + " más por tipo o texto" : "")
+        : "Ningún nombre coincide: estas lo dicen en el tipo o en el texto"
   }
 
   function pintarVacio(a) {
@@ -595,7 +648,7 @@
     } else {
       html += "<p>Prueba con menos filtros o con otra forma de escribir el nombre.</p>"
     }
-    if (a.invalidos.length) html += '<p class="ac-mini">No entendí: ' + a.invalidos.map(esc).join(", ") + " — revisa la sintaxis.</p>"
+    if (a.invalidos.length) html += '<p class="ac-mini">No entendí: ' + a.invalidos.map(esc).join(", ") + ". Escribe solo el nombre de la carta o usa los filtros.</p>"
     var hayFiltros = cuentaPanel() > 0
     html += '<div class="ac-ctas">'
     if (hayFiltros) html += '<button type="button" class="ac-btn ac-btn-line" data-limpiar-filtros>Quitar filtros</button>'
@@ -622,82 +675,32 @@
     buscar()
   })
   masBtn.addEventListener("click", mostrarMas)
+  // Al bajar por el catálogo las cartas se cargan solas. Cuando un enlace lleva a una sección de más
+  // abajo (Ediciones, Cómo comprar) no: las cartas nuevas la empujarían y nunca se llegaría.
+  var deViaje = location.hash ? setTimeout(llegar, 4000) : 0 // la página también se abre en una sección
+  function llegar() { deViaje = 0 }
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest('a[href^="#"]')) return
+    clearTimeout(deViaje)
+    deViaje = setTimeout(llegar, 2500)
+  })
+  window.addEventListener("scrollend", function () {
+    if (!deViaje) return
+    clearTimeout(deViaje)
+    deViaje = setTimeout(llegar, 200)
+  })
   if (typeof IntersectionObserver === "function") {
     new IntersectionObserver(
       function (es) {
-        if (es[0].isIntersecting && estado.mostrados < estado.grupos.length && estado.mostrados > 0) mostrarMas()
+        var fin = es[es.length - 1]
+        // si el final de la lista ya quedó arriba de la pantalla, la persona está en otra sección
+        if (!fin.isIntersecting || deViaje || fin.boundingClientRect.top < 0) return
+        if (estado.mostrados < estado.grupos.length && estado.mostrados > 0) mostrarMas()
       },
       { rootMargin: "700px 0px" },
     ).observe($("#centinela"))
   }
 
-  // nombres en español / inglés
-  function pintarIdiomaNombres() {
-    $$("[data-idioma-nombres]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.idiomaNombres === idiomaNombres)) })
-  }
-  pintarIdiomaNombres()
-  $$("[data-idioma-nombres]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      idiomaNombres = b.dataset.idiomaNombres
-      almacen.guardar("ac-nombres", idiomaNombres)
-      pintarIdiomaNombres()
-      buscar()
-      pintarDestacadas()
-      pintarCarrito()
-    })
-  })
-
-  /* --------------------------------------------------------- ayuda */
-
-  var EJEMPLOS = [
-    ["esqueleto reensamblable", "Nombre en español (o inglés), aunque tenga errores"],
-    ["contra hechiso", "Palabras separadas y faltas de ortografía"],
-    ["t:criatura c:verde mv<=3", "Criaturas verdes de valor de maná 3 o menos"],
-    ['o:"roba una carta"', "Texto de reglas en español o en inglés"],
-    ["id:golgari f:commander", "Cabe en un mazo Golgari de Commander"],
-    ["k:vuela fue>=4", "Con la habilidad vuela y fuerza 4 o más"],
-    ["r>=rara año>=2020", "Raras y míticas impresas desde 2020"],
-    ["es:foil precio<10000", "Foils por menos de $10.000"],
-    ["-t:tierra c:m", "Multicolores que no sean tierras"],
-    ["t:dragon or t:angel", "Una cosa u otra"],
-    ["es:comandante", "Pueden ser tu comandante"],
-    ['a:"john avon"', "Por ilustrador"],
-    ["lang:es", "Cartas físicas impresas en español"],
-    ["e:fdn r:mitica", "Míticas de una edición (código o nombre)"],
-    ["produce:g t:tierra", "Tierras que producen maná verde"],
-    ["no:reimpresion", "Primeras impresiones"],
-  ]
-  var CLAVES_AYUDA = [
-    ["c: color:", "color (W U B R G, blanco, azul, golgari…)"], ["id: identidad:", "identidad de color (Commander)"],
-    ["t: tipo:", "tipo o subtipo, en español o inglés"], ["o: texto:", "texto de reglas"], ["mv: cmc:", "valor de maná"],
-    ["fue: res: lealtad:", "fuerza, resistencia, lealtad"], ["r: rareza:", "común, infrecuente, rara, mítica"],
-    ["e: s: edicion:", "edición (código o nombre)"], ["f: formato:", "legal en un formato"], ["prohibida:", "prohibida en un formato"],
-    ["k: habilidad:", "palabra clave (vuela, prisa…)"], ["a: artista:", "ilustrador"], ["es: / no:", "foil, legendaria, comandante, reimpresion…"],
-    ["idioma: lang:", "idioma de la carta física"], ["precio: usd:", "precio de venta o de mercado en USD"], ["año: fecha:", "fecha de impresión"],
-    ["stock:", "copias disponibles"], ["produce:", "maná que produce"], ["m: coste:", "símbolos de coste ({G}{G})"], ["borde: marco: acabado:", "detalles de impresión"],
-  ]
-  var ayuda = $("#ayuda"), btnAyuda = $("#btnAyuda")
-  ayuda.innerHTML =
-    "<h3>Busca como en Scryfall, también en español.</h3>" +
-    "<p>Escribe el nombre de la carta en español o en inglés: no importan las tildes, las mayúsculas ni los errores de una o dos letras. Combina filtros con <code>clave:valor</code>, usa <code>&lt; &lt;= &gt; &gt;= = !=</code> para números, <code>-</code> para excluir, comillas para frases y <code>or</code> para alternativas. Toca un ejemplo para probarlo.</p>" +
-    '<div class="ac-ayuda-grid">' + EJEMPLOS.map(function (e) {
-      return '<button type="button" data-ejemplo="' + esc(e[0]) + '"><code>' + esc(e[0]) + "</code><span>" + esc(e[1]) + "</span></button>"
-    }).join("") + "</div>" +
-    '<p style="margin:16px 0 8px">Claves disponibles:</p><div class="ac-ayuda-grid">' + CLAVES_AYUDA.map(function (e) {
-      return '<div style="display:grid;grid-template-columns:minmax(0,auto) 1fr;gap:10px;padding:4px 8px"><code>' + esc(e[0]) + "</code><span>" + esc(e[1]) + "</span></div>"
-    }).join("") + "</div>"
-  btnAyuda.addEventListener("click", function () {
-    var abrir = ayuda.hidden
-    ayuda.hidden = !abrir
-    btnAyuda.setAttribute("aria-expanded", String(abrir))
-    btnAyuda.setAttribute("aria-pressed", String(abrir))
-  })
-  ayuda.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-ejemplo]")
-    if (!b) return
-    fijarConsulta(b.dataset.ejemplo)
-    inputQ.focus()
-  })
   function fijarConsulta(q) {
     estado.q = q
     inputQ.value = q
@@ -749,15 +752,21 @@
   function chip(f, v, txt, n) {
     return '<button type="button" class="ac-filter" data-f="' + f + '" data-v="' + esc(v) + '" aria-pressed="false">' + esc(txt) + (n != null ? "<small>" + n + "</small>" : "") + "</button>"
   }
+  // En pantallas anchas los filtros son un menú de cuatro columnas bajo el buscador; en el teléfono,
+  // un cajón con una sola, en el orden en que se escriben aquí.
+  var pantallaAncha = window.matchMedia("(min-width: 720px)")
+  var COLUMNAS = [["color", "precio", "formato", "stock"], ["tipo", "claves", "especiales"], ["mv", "rareza", "acabado", "pt", "produce"], ["edicion", "texto", "anio", "borde"]]
+  var GRUPOS = {}, ordenGrupo = 0
+  // abierto: true, siempre; "ancha", solo si hay espacio para mostrarlo de entrada
   function grupo(id, titulo, cuerpo, abierto) {
-    return '<details class="ac-grp" data-grupo="' + id + '"' + (abierto ? " open" : "") + "><summary>" + titulo + '<b class="ac-count" data-cuenta-grupo="' + id + '"></b></summary><div class="ac-grp-body">' + cuerpo + "</div></details>"
+    GRUPOS[id] = '<details class="ac-grp" data-grupo="' + id + '" style="order:' + ordenGrupo++ + '"' + (abierto === true || (abierto && pantallaAncha.matches) ? " open" : "") + "><summary>" + titulo + '<b class="ac-count" data-cuenta-grupo="' + id + '"></b></summary><div class="ac-grp-body">' + cuerpo + "</div></details>"
   }
   function rangoNum(a, b, ph1, ph2, paso) {
     return '<div class="ac-row"><input class="ac-num" type="number" inputmode="decimal" step="' + (paso || 1) + '" data-fnum="' + a + '" placeholder="' + ph1 + '" aria-label="' + ph1 + '"><span>a</span><input class="ac-num" type="number" inputmode="decimal" step="' + (paso || 1) + '" data-fnum="' + b + '" placeholder="' + ph2 + '" aria-label="' + ph2 + '"></div>'
   }
 
   var panelCuerpo = $("#panelCuerpo")
-  panelCuerpo.innerHTML = [
+  ;[
     grupo("color", "Color",
       '<div class="ac-pips">' + COLORES.map(function (c) { return pip(c, "colores") }).join("") + "</div>" +
       '<label class="ac-select"><span class="ac-sr">Cómo combinar los colores</span><select data-fsel="modoColor">' +
@@ -773,18 +782,18 @@
       '<div class="ac-filters">' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) { return chip("mvs", String(n), n === 7 ? "7+" : String(n)) }).join("") + "</div>", true),
     grupo("rareza", "Rareza",
       '<div class="ac-filters">' + ["c", "u", "r", "m", "s"].map(function (r) { return chip("rarezas", r, M.rarezas[r]) }).join("") + "</div>", true),
-    grupo("precio", "Precio (" + esc(CFG.moneda || "USD") + ")", rangoNum("precioMin", "precioMax", "Desde", "Hasta", CFG.redondeo || 1)),
+    grupo("precio", "Precio (" + esc(CFG.moneda || "USD") + ")", rangoNum("precioMin", "precioMax", "Desde", "Hasta", CFG.redondeo || 1), "ancha"),
     grupo("formato", "Formato",
       '<label class="ac-select" style="width:100%"><span class="ac-sr">Legal en</span><select data-fsel="formato" style="width:100%"><option value="">Cualquier formato</option>' +
       D.formatos.filter(function (f) { return cuentaFormatos[f] && f !== "future" }).map(function (f) {
         return '<option value="' + f + '">Legal en ' + esc(M.formatos[f] || f) + " (" + cuentaFormatos[f] + ")</option>"
-      }).join("") + "</select></label>"),
+      }).join("") + "</select></label>", "ancha"),
     grupo("edicion", "Edición",
       '<input class="ac-txt" data-buscar-lista="sets" placeholder="Filtrar ediciones…" aria-label="Filtrar ediciones">' +
       '<div class="ac-checklist" data-lista="sets">' + listaSets.map(function (s) {
         var ic = iconoSet(s)
         return '<label class="ac-check" data-texto="' + esc(B.norm(s + " " + nombreSet(s))) + '"><input type="checkbox" data-f="sets" data-v="' + esc(s) + '">' + (ic ? '<img src="' + ic + '" alt="" loading="lazy">' : "<i></i>") + "<span>" + esc(nombreSet(s)) + "</span><em>" + cuentaSets.get(s) + "</em></label>"
-      }).join("") + "</div>"),
+      }).join("") + "</div>", "ancha"),
     grupo("pt", "Fuerza y resistencia",
       '<span class="ac-mini">Fuerza</span>' + rangoNum("fuerzaMin", "fuerzaMax", "Mín.", "Máx.") +
       '<span class="ac-mini">Resistencia</span>' + rangoNum("resMin", "resMax", "Mín.", "Máx.")),
@@ -796,7 +805,7 @@
       }).join("") + "</div>"),
     grupo("acabado", "Acabado e idioma",
       '<div class="ac-filters">' + ["n", "f", "e"].filter(function (f) { return cuentaAcabados.get(f) }).map(function (f) { return chip("acabados", f, M.acabados[f], cuentaAcabados.get(f)) }).join("") + "</div>" +
-      '<div class="ac-filters">' + Array.from(cuentaIdiomas.keys()).map(function (l) { return chip("idiomas", l, M.idiomas[l] || l, cuentaIdiomas.get(l)) }).join("") + "</div>"),
+      '<div class="ac-filters">' + Array.from(cuentaIdiomas.keys()).map(function (l) { return chip("idiomas", l, M.idiomas[l] || l, cuentaIdiomas.get(l)) }).join("") + "</div>", "ancha"),
     grupo("especiales", "Características",
       '<div class="ac-filters">' + M.especiales.map(function (e) { return chip("especiales", e[0], e[1]) }).join("") + "</div>"),
     grupo("produce", "Produce maná",
@@ -810,15 +819,15 @@
       '<div class="ac-filters">' + Array.from(cuentaBordes.keys()).map(function (b) { return chip("bordes", b, BORDES[b] || b, cuentaBordes.get(b)) }).join("") + "</div>" +
       '<div class="ac-filters">' + Array.from(cuentaMarcos.keys()).sort().map(function (f) { return chip("marcos", f, M.marcos[f] || f, cuentaMarcos.get(f)) }).join("") + "</div>"),
     grupo("stock", "Disponibilidad", '<label class="ac-check ac-check-nb"><input type="checkbox" data-fstock><span>Con 2 o más copias</span><em></em></label>'),
-  ].join("")
+  ]
+  panelCuerpo.innerHTML = COLUMNAS.map(function (ids) {
+    return '<div class="ac-panel-col">' + ids.map(function (id) { return GRUPOS[id] }).join("") + "</div>"
+  }).join("")
 
-  // filtros rápidos sobre el catálogo
+  // fuera del menú solo queda el atajo más usado: los colores
   $("#rapidos").innerHTML =
     '<div class="ac-pips" role="group" aria-label="Colores">' + COLORES.map(function (c) { return pip(c, "colores") }).join("") +
-    '<button type="button" class="ac-pip ac-pip-m" data-fbool="multicolor" aria-pressed="false" title="Multicolor" aria-label="Multicolor">M</button></div>' +
-    '<span class="ac-sep" aria-hidden="true"></span><div class="ac-filters">' +
-    M.tipos.slice(0, 7).map(function (t) { return chip("tipos", t[1].toLowerCase(), t[0]) }).join("") +
-    chip("acabados", "f", "Foil") + "</div>"
+    '<button type="button" class="ac-pip ac-pip-m" data-fbool="multicolor" aria-pressed="false" title="Multicolor" aria-label="Multicolor">M</button></div>'
 
   function alternar(lista, v) {
     var i = lista.indexOf(v)
@@ -831,6 +840,7 @@
   function alCambiarFiltros() {
     sincronizarPanel()
     buscar()
+    ubicarPanel()
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-f]")
@@ -1027,28 +1037,57 @@
     if (enc) encargar(enc.dataset.encargar)
   })
 
-  // panel en móvil
-  var velo = $("#velo")
+  // El menú de filtros se despliega bajo el buscador y lo sigue al desplazar la página. Los
+  // resultados cambian al instante, detrás. En el teléfono es un cajón con su velo.
+  var velo = $("#velo"), panel = $("#panel"), btnFiltros = $("#btnFiltros")
+  function panelAbierto() {
+    return raiz.dataset.panel === "abierto"
+  }
+  function ubicarPanel() {
+    if (!panelAbierto()) return
+    var y = barra.getBoundingClientRect().bottom + 4
+    panel.style.top = pantallaAncha.matches ? Math.round(y) + "px" : ""
+    panel.style.maxHeight = pantallaAncha.matches ? Math.max(260, Math.round(window.innerHeight - y - 16)) + "px" : ""
+  }
   function abrirPanel() {
     raiz.dataset.panel = "abierto"
-    velo.hidden = false
-    bloquearScroll(true)
-  }
-  function cerrarPanel() {
-    if (raiz.dataset.panel !== "abierto") return
-    delete raiz.dataset.panel
-    velo.hidden = true
-    bloquearScroll(false)
-  }
-  $("#btnFiltros").addEventListener("click", function () {
-    if (getComputedStyle($("#panel")).display === "none" || raiz.dataset.panel) abrirPanel()
-    else {
-      $("#panel").scrollIntoView({ behavior: V.reducido ? "auto" : "smooth", block: "nearest" })
-      var primero = $("summary", panelCuerpo)
-      if (primero) primero.focus()
+    btnFiltros.setAttribute("aria-expanded", "true")
+    if (pantallaAncha.matches) {
+      // si debajo queda poco espacio, la página sube hasta que la barra se queda fija
+      var caja = barra.getBoundingClientRect()
+      if (window.innerHeight - caja.bottom < 520 && caja.top > 64) window.scrollBy({ top: caja.top - 64, behavior: V.reducido ? "instant" : "smooth" })
+    } else {
+      velo.hidden = false
+      bloquearScroll(true)
     }
+    ubicarPanel()
+    panel.focus({ preventScroll: true })
+  }
+  function cerrarPanel(sinFoco) {
+    if (!panelAbierto()) return
+    delete raiz.dataset.panel
+    btnFiltros.setAttribute("aria-expanded", "false")
+    if (!pantallaAncha.matches || !velo.hidden) {
+      velo.hidden = true
+      bloquearScroll(false)
+    }
+    if (sinFoco !== true) btnFiltros.focus({ preventScroll: true })
+  }
+  btnFiltros.addEventListener("click", function () {
+    if (panelAbierto()) cerrarPanel()
+    else abrirPanel()
   })
   $$("[data-cerrar-panel]").forEach(function (b) { b.addEventListener("click", cerrarPanel) })
+  window.addEventListener("scroll", ubicarPanel, { passive: true })
+  window.addEventListener("resize", ubicarPanel)
+  pantallaAncha.addEventListener("change", function () { cerrarPanel(true) })
+  // un clic afuera lo cierra; quitar un filtro activo, no
+  document.addEventListener("click", function (e) {
+    if (!panelAbierto() || !pantallaAncha.matches) return
+    var camino = e.composedPath()
+    if (camino.indexOf(panel) < 0 && camino.indexOf(btnFiltros) < 0 && camino.indexOf($("#activos")) < 0) cerrarPanel(true)
+  })
+  inputQ.addEventListener("focus", function () { cerrarPanel(true) })
 
   /* ------------------------------------------------- autocompletado */
 
@@ -1066,9 +1105,14 @@
     lista.forEach(function (i) { if (P[i].$ < P[mejor].$) mejor = i })
     return mejor
   }
+  // La copia más barata en el idioma de la búsqueda; si no hay, la más barata de todas
+  function mejorEnIdioma(lista, l) {
+    var suyas = lista.filter(function (i) { return P[i].lg === l })
+    return mejorProducto(suyas.length ? suyas : lista)
+  }
 
   $$("form[data-buscador]").forEach(function (form) {
-    var input = $("input", form), lista = $(".ac-ac", form), items = [], sel = -1, esInicio = form.dataset.buscador === "inicio"
+    var input = $("input", form), lista = $(".ac-ac", form), items = [], sel = -1, idioma = "en", esInicio = form.dataset.buscador === "inicio"
     function cerrar() {
       lista.hidden = true
       input.setAttribute("aria-expanded", "false")
@@ -1079,13 +1123,16 @@
       var q = input.value
       items = B.autocompletar(q, 7)
       if (!items.length) return cerrar()
+      idioma = B.idioma(q)
       lista.innerHTML = items.map(function (it, k) {
-        var c = C[it.carta], pi = mejorProducto(it.productos), p = P[pi], n = nombre(c), sub = subnombre(c)
-        var nver = it.productos.length
+        it.i = mejorEnIdioma(it.productos, idioma)
+        var p = P[it.i], c = C[p.c], n = nombreEn(c, idioma), nver = it.productos.length
+        var sub = subnombreEn(c, idioma) || (idioma === "en" && B.porEspanol(it.carta, q) ? C[it.carta].es[0] : "")
+        var desde = nver > 1 && p.$ <= P[mejorProducto(it.productos)].$
         return '<li role="option" id="' + lista.id + "-" + k + '" data-k="' + k + '" aria-selected="false">' +
           (c.img ? '<img src="' + imagen(c, "small") + '" alt="" loading="lazy">' : "<span></span>") +
           "<div><b>" + resaltar(n, q) + "</b><small>" + (sub ? resaltar(sub, q) + " · " : "") + esc(nombreSet(c.s)) + "</small></div>" +
-          '<span class="ac-ac-price">' + (nver > 1 ? "desde " : "") + formato(p.$) + "<small>" + (nver > 1 ? nver + " versiones" : cantidadTxt(p.q)) + "</small></span></li>"
+          '<span class="ac-ac-price">' + (desde ? "desde " : "") + formato(p.$) + "<small>" + (nver > 1 ? nver + " versiones" : cantidadTxt(p.q)) + "</small></span></li>"
       }).join("") + '<li class="ac-ac-foot" aria-hidden="true">Enter para ver todos los resultados · ↑↓ para elegir</li>'
       lista.hidden = false
       input.setAttribute("aria-expanded", "true")
@@ -1114,7 +1161,10 @@
       var it = items[k]
       if (!it) return
       cerrar()
-      abrirFicha(mejorProducto(it.productos))
+      abrirFicha(it.i, idioma)
+    }
+    function elegirEnPestana(k) {
+      if (items[k]) window.open(enlaceCarta(items[k].i, idioma), "_blank", "noopener")
     }
     input.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") {
@@ -1139,7 +1189,14 @@
     })
     lista.addEventListener("click", function (e) {
       var li = e.target.closest("li[data-k]")
-      if (li) elegir(+li.dataset.k)
+      if (!li) return
+      if (e.ctrlKey || e.metaKey) elegirEnPestana(+li.dataset.k)
+      else elegir(+li.dataset.k)
+    })
+    // la rueda del ratón abre la sugerencia en otra pestaña, como cualquier enlace
+    lista.addEventListener("auxclick", function (e) {
+      var li = e.button === 1 && e.target.closest("li[data-k]")
+      if (li) elegirEnPestana(+li.dataset.k)
     })
     form.addEventListener("submit", function (e) {
       e.preventDefault()
@@ -1158,19 +1215,37 @@
 
   /* ========================================================= carrito */
 
-  var carrito = almacen.leer("ac-carrito", {})
-  Object.keys(carrito).forEach(function (k) {
-    var i = porClave[k]
-    if (i === undefined) delete carrito[k]
-    else carrito[k] = Math.max(0, Math.min(P[i].q, carrito[k] | 0)) || undefined
-    if (!carrito[k]) delete carrito[k]
-  })
+  function leerCarrito() {
+    var guardado = almacen.leer("ac-carrito", {}) || {}, limpio = {}
+    Object.keys(guardado).forEach(function (k) {
+      var i = porClave[k], n = i === undefined ? 0 : Math.max(0, Math.min(P[i].q, guardado[k] | 0))
+      if (n) limpio[k] = n
+    })
+    return limpio
+  }
+  var carrito = leerCarrito()
   // quieto: el cambio vino de un selector de cantidad del carrito, que ya se actualizó solo
   function guardarCarrito(quieto) {
     almacen.guardar("ac-carrito", carrito)
     pintarCarrito(quieto)
     refrescarBotones()
+    if (vistaCarta) pintarFicha()
   }
+  // El carrito es uno solo aunque haya cartas abiertas en varias pestañas: lo que cambia en una se
+  // ve en las demás, y ninguna guarda encima una copia vieja.
+  function recargarCarrito() {
+    carrito = leerCarrito()
+    pintarCarrito()
+    refrescarBotones()
+    if (vistaCarta || !ficha.hidden) pintarFicha()
+    var metodo = $("#formCheckout [name=entrega]:checked")
+    if (metodo && !checkout.hidden) $(".ac-co-side", checkoutCaja).innerHTML = resumenHTML(metodo.value)
+  }
+  window.addEventListener("storage", function (e) {
+    if (e.key === "ac-carrito" || e.key === null) recargarCarrito()
+    else if (e.key === "ac-tema") aplicarTema(almacen.leer("ac-tema", "dark"))
+  })
+  window.addEventListener("pageshow", function (e) { if (e.persisted) recargarCarrito() })
   function itemsCarrito() {
     return Object.keys(carrito).map(function (k) { return { i: porClave[k], n: carrito[k] } }).filter(function (x) { return x.i !== undefined })
   }
@@ -1206,7 +1281,7 @@
       c.classList.add("ac-bump")
     })
     var n = nuevo - actual
-    aviso("«" + nombre(C[p.c]) + "»" + (n > 1 ? " ×" + n : "") + " ya está en tu pedido.", "Ver pedido", abrirCarrito)
+    aviso("«" + C[p.c].n + "»" + (n > 1 ? " ×" + n : "") + " ya está en tu pedido.", "Ver pedido", abrirCarrito)
     marcarPaso(2)
     return true
   }
@@ -1229,7 +1304,7 @@
     var k = P[i].k, antes = carrito[k] || 0, orden = Object.keys(carrito)
     if (!antes) return
     fijarCantidad(i, 0)
-    aviso("Quitaste «" + nombre(C[P[i].c]) + "» del pedido.", "Deshacer", function () {
+    aviso("Quitaste «" + C[P[i].c].n + "» del pedido.", "Deshacer", function () {
       // vuelve a su lugar en la lista, sin tocar lo que haya cambiado mientras tanto
       var nuevo = {}
       orden.forEach(function (x) {
@@ -1266,11 +1341,16 @@
   }
 
   var cajon = $("#carrito")
+  // sin la barra de desplazamiento la página se ensancharía: su lugar se guarda para que nada salte
   function bloquearScroll(si) {
-    document.documentElement.style.overflow = si ? "hidden" : ""
+    var h = document.documentElement
+    if (si && h.style.overflow !== "hidden") h.style.paddingRight = window.innerWidth - h.clientWidth + "px"
+    if (!si) h.style.paddingRight = ""
+    h.style.overflow = si ? "hidden" : ""
   }
   var focoPrevio = null
   function abrirCarrito() {
+    cerrarPanel(true)
     // si la ficha o el pedido están abiertos, ceden su lugar (el foco vuelve luego a donde estaba antes)
     if (!ficha.hidden) ficha.hidden = true
     else if (!checkout.hidden) checkout.hidden = true
@@ -1302,12 +1382,13 @@
     return [c.s.toUpperCase() + " #" + c.cn, M.acabados[p.f], p.cd, M.idiomas[p.lg] || p.lg].join(" · ")
   }
   // Una línea del pedido, como el morral de TOP DECK: la carta abre su ficha, el selector cuenta
-  // (en cero la quita) y la papelera la saca de una vez.
+  // (en cero la quita) y la papelera la saca de una vez. En el pedido las cartas van siempre con su
+  // nombre en inglés, sin importar en qué idioma se buscaron.
   function lineaCarrito(x) {
-    var p = P[x.i], c = C[p.c], n = nombre(c), sub = subnombre(c)
+    var p = P[x.i], c = C[p.c], n = c.n, sub = subnombreEn(c, "en"), enlace = ' href="' + esc(enlaceCarta(x.i)) + '" data-ficha="' + x.i + '"'
     return '<div class="ac-cart-item" data-linea="' + esc(p.k) + '">' +
-      (c.img ? '<img src="' + imagen(c, "small") + '" alt="" data-ficha="' + x.i + '" title="Ver ficha">' : "<span></span>") +
-      "<div><b>" + esc(n) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "<small>" + esc(detalleVersion(p)) + "</small>" +
+      (c.img ? "<a" + enlace + ' tabindex="-1" aria-hidden="true"><img src="' + imagen(c, "small") + '" alt=""></a>' : "<span></span>") +
+      "<div><a" + enlace + ' title="Ver ficha"><b>' + esc(n) + "</b></a>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "<small>" + esc(detalleVersion(p)) + "</small>" +
       '<div class="ac-cart-ctrl">' + K.cantidad({ id: "c:" + p.k, valor: x.n, min: 0, max: p.q, item: n }) +
       '<button type="button" class="ac-quitar" data-quitar="' + x.i + '" aria-label="Quitar ' + esc(n) + ' del pedido" title="Quitar del pedido">' + PAPELERA + "</button></div></div>" +
       '<span class="ac-price" data-linea-total>' + formato(p.$ * x.n) + "</span></div>"
@@ -1327,7 +1408,7 @@
       if (!its.length) {
         var ult = ultimoPedido()
         cont.innerHTML = '<div class="ac-drawer-vacio">' + V.chispa(26) + "<h3>Tu pedido está vacío.</h3><p>Busca una carta, elige su versión y agrégala con la bolsa.</p>" +
-          '<a class="ac-btn ac-btn-solid" href="#catalogo" data-ir="catalogo" data-cerrar-carrito-link>Ir al catálogo</a>' +
+          '<a class="ac-btn ac-btn-solid" href="' + PAGINA + '#catalogo" data-ir="catalogo" data-cerrar-carrito-link>Ir al catálogo</a>' +
           (ult ? '<button type="button" class="ac-linkbtn" data-ver-recibo>Ver tu último pedido (' + esc(ult.numero) + ")</button>" : "") + "</div>"
       } else cont.innerHTML = its.map(lineaCarrito).join("")
     }
@@ -1398,7 +1479,7 @@
     return itemsCarrito().map(function (x) {
       var p = P[x.i], c = C[p.c]
       return {
-        k: p.k, n: x.n, precio: p.$, nombre: nombre(c), sub: subnombre(c), img: c.img ? imagen(c, "small") : "",
+        k: p.k, n: x.n, precio: p.$, nombre: c.n, sub: subnombreEn(c, "en"), img: c.img ? imagen(c, "small") : "",
         det: c.s.toUpperCase() + " #" + c.cn + " · " + M.acabados[p.f] + " · " + p.cd + " · " + p.lg.toUpperCase(),
       }
     })
@@ -1417,7 +1498,7 @@
     }
   }
   function textoPedido(ped) {
-    var lineas = ["¡Hola! Quiero hacer este pedido en " + (CFG.tienda || "Arcane Codex") + " (" + ped.numero + "):", ""]
+    var lineas = ["¡Hola! Quiero hacer este pedido en " + TIENDA + " (" + ped.numero + "):", ""]
     ped.lineas.forEach(function (l) {
       lineas.push(l.n + "× " + l.nombre + (l.sub ? " (" + l.sub + ")" : "") + " — " + l.det + " — " + formato(l.precio * l.n))
     })
@@ -1585,6 +1666,11 @@
       return "<li" + (k === 0 ? ' data-hecho="true"' : "") + (k === 1 ? ' aria-current="step"' : "") + '><span class="ac-ruta-nodo" aria-hidden="true">' + (k === 0 ? VISTO : k + 1) + "</span><span>" + esc(t) + "</span></li>"
     }).join("") + "</ol>"
   }
+  // El nombre como lo escribe el manual de marca: la primera palabra manda y el resto la respalda
+  function rotulo(nombre) {
+    var p = String(nombre).trim().split(/\s+/), resto = p.slice(1).join(" ")
+    return "<b>" + esc(p[0]) + "</b>" + (resto ? "<i></i><span>" + esc(resto) + "</span>" : "")
+  }
   function pintarRecibo(ped) {
     reciboActual = ped
     var e = ped.entrega || {}, cl = ped.cliente || {}, whats = ped.canal === "whatsapp"
@@ -1598,7 +1684,7 @@
       rutaHTML(ped) +
       '<div class="ac-recibo-papel"><section class="ac-recibo" aria-label="Recibo del pedido">' +
       '<span class="ac-recibo-sello" aria-hidden="true">' + V.logo({ tam: 64 }) + "</span>" +
-      '<p class="ac-recibo-marca">' + esc(CFG.tienda || "Arcane Codex") + "</p>" +
+      '<p class="ac-recibo-marca ac-rotulo">' + rotulo(TIENDA) + "</p>" +
       '<p class="ac-recibo-meta">Pedido ' + esc(ped.numero) + (cuando ? " · " + esc(cuando) : "") + (cl.nombre ? "<br>Para " + esc(cl.nombre) + (cl.celular ? " · " + esc(cl.celular) : "") : "") + "</p>" +
       "<h3>Qué pediste</h3>" +
       '<ul class="ac-recibo-lineas">' + ped.lineas.map(function (l) {
@@ -1608,7 +1694,7 @@
       (e.metodo ? fila("Entrega", textoEntrega(e.costo)) : "") +
       fila("Total", formato(ped.subtotal + (e.costo || 0)) + (e.metodo && e.costo == null ? " + envío" : ""), true) + "</dl>" +
       (e.metodo ? '<p class="ac-recibo-entrega">' + (e.metodo === "envio" ? "Envío a domicilio" + (e.direccion ? " · " + esc(e.direccion) + (e.ciudad ? ", " + esc(e.ciudad) : "") : "") : "Entrega en persona") + "</p>" : "") +
-      '<div class="ac-recibo-pie">' + K.barras(ped.numero.replace("#", "AC")) + "<span>" + esc(ped.numero) + "</span></div>" +
+      '<div class="ac-recibo-pie">' + K.barras(ped.numero.replace("#", "CHC")) + "<span>" + esc(ped.numero) + "</span></div>" +
       "</section></div>" +
       '<div class="ac-co-acciones">' + (whats && CFG.whatsapp ? '<button type="button" class="ac-btn ac-btn-solid" data-reenviar>' + CHAT + "Abrir WhatsApp otra vez</button>" : "") +
       '<button type="button" class="ac-btn ac-btn-line" data-copiar-recibo>Copiar pedido</button>' +
@@ -1740,7 +1826,7 @@
     $("#tarjetaTotal").textContent = formato(r.t)
     $("#tarjetaNumero").textContent = "Pedido " + numeroPedido()
     $("#pedidoMeta").textContent = "Pedido " + numeroPedido()
-    $("#tarjetaFondo").style.background = V.cieloCss(V.hashStr(nom + numeroPedido()) || 102, { estrellas: 46 })
+    $("#tarjetaFondo").style.background = V.cieloCss(V.hashStr(nom + numeroPedido()) || 102, { estrellas: 46, libre: [3, 5, 58, 35] })
     $("#pedidoCanal").textContent = CFG.whatsapp ? "Pago y entrega por WhatsApp" : "Pago y entrega por mensaje"
   }
   if (!V.reducido) {
@@ -1782,11 +1868,15 @@
 
   // La ficha de TOP DECK: la carta en la mano (se gira y se voltea), el acabado bajo la carta, las
   // versiones de esa impresión para elegir estado e idioma, la cantidad y «Agregar al pedido».
-  var ficha = $("#ficha"), fichaCaja = $("#fichaCaja"), fichaActual = -1, cantFicha = 1, textoIngles = false
-  var fichaCarta = -1, filtroFormatos = "todos", giro3d = null
-  function abrirFicha(i) {
+  // Es la vista rápida del catálogo y también la página de una carta en su propia pestaña.
+  var ficha = $("#ficha"), fichaCaja = vistaCarta ? $("#cartaCaja") : $("#fichaCaja"), fichaActual = -1, cantFicha = 1
+  var fichaCarta = -1, fichaIdioma = "en", filtroFormatos = "todos", giro3d = null
+  // l: el idioma en que se venía viendo la carta
+  function abrirFicha(i, l) {
+    cerrarPanel(true)
     if (ficha.hidden) focoPrevio = document.activeElement
     fichaActual = i
+    fichaIdioma = l === "es" ? "es" : "en"
     cantFicha = 1
     fichaCarta = -1
     pintarFicha()
@@ -1810,6 +1900,23 @@
     if (focoPrevio && focoPrevio.focus) focoPrevio.focus()
   }
 
+  // La carta en su propia pestaña: ?carta=edición-número, con la versión (v) y los nombres en
+  // español (nombres=es) si venía así del catálogo.
+  function abrirVistaCarta() {
+    var qs = new URLSearchParams(location.search), pedida = (qs.get("carta") || "").toLowerCase(), version = (qs.get("v") || "").toLowerCase(), c = -1
+    for (var k = 0; k < C.length && c < 0; k++) if (porCarta[k] && claveCarta(C[k]).toLowerCase() === pedida) c = k
+    if (c < 0) {
+      document.title = "Carta no encontrada · " + TIENDA
+      fichaCaja.innerHTML = '<div class="ac-empty">' + V.chispa(28) + "<h1>Esta carta ya no está en el codex.</h1><p>Puede que se haya vendido o que el enlace esté incompleto.</p>" +
+        '<a class="ac-btn ac-btn-solid" href="' + esc(PAGINA) + '#catalogo">Buscar en el catálogo</a></div>'
+      return
+    }
+    var i = porCarta[c].filter(function (x) { return claveVersion(P[x]) === version })[0]
+    fichaActual = i === undefined ? porCarta[c][0] : i
+    fichaIdioma = qs.get("nombres") === "es" ? "es" : "en"
+    pintarFicha()
+  }
+
   // Las otras impresiones en stock de la misma carta, una por impresión con su versión más barata
   function otrasImpresiones(c, actual) {
     var por = {}, lista = []
@@ -1826,7 +1933,7 @@
   }
 
   function imagenFicha(i) {
-    var p = P[i], c = C[p.c], n = nombre(c)
+    var p = P[i], c = C[p.c], n = nombreEn(c, fichaIdioma)
     var acabados = unicos(porCarta[p.c].map(function (j) { return P[j].f }))
     return '<div class="ac-flip" data-foil="' + (p.f !== "n") + '" data-girada="false" title="Arrástrala para girarla · tócala para voltearla">' +
       '<div class="ac-flip-in">' +
@@ -1846,11 +1953,12 @@
   }
 
   function infoFicha(i) {
-    var p = P[i], c = C[p.c], n = nombre(c), sub = subnombre(c)
-    var hayES = !!(c.xe || c.te), usarES = idiomaNombres === "es" && hayES && !textoIngles
-    var tipo = usarES && c.te ? c.te : c.t
-    var texto = usarES && c.xe ? c.xe : c.x
-    var otros = (c.es || []).filter(function (x) { return x !== n && x !== sub && x.indexOf(" // ") < 0 })
+    var p = P[i], c = C[p.c], n = nombreEn(c, fichaIdioma), sub = subnombreEn(c, fichaIdioma)
+    var enES = fichaIdioma === "es", hayES = !!(c.xe || c.te || (c.es && c.es[0] && c.es[0] !== c.n))
+    var tipo = enES && c.te ? c.te : c.t
+    var texto = enES && c.xe ? c.xe : c.x
+    var otros = enES ? (c.es || []).filter(function (x) { return x !== n && x !== sub && x.indexOf(" // ") < 0 }) : []
+    var h = vistaCarta ? "h1" : "h2"
     var en = carrito[p.k] || 0, libres = p.q - en
     if (cantFicha > Math.max(1, libres)) cantFicha = Math.max(1, libres)
     var pt = c.p != null && c.to != null ? c.p + "/" + c.to : c.l ? "Lealtad " + c.l : c.d ? "Defensa " + c.d : ""
@@ -1862,15 +1970,15 @@
     var vistos = formatos.filter(function (x) { return filtroFormatos === "todos" || (filtroFormatos === "legal") === esLegal(x) })
     return (
       '<span class="ac-chip" data-r="' + c.r + '"><i></i>' + M.rarezas[c.r] + " · " + esc(nombreSet(c.s)) + "</span>" +
-      '<h2 id="fichaTitulo">' + esc(n) + "</h2>" +
+      "<" + h + ' id="fichaTitulo">' + esc(n) + "</" + h + ">" +
       (sub || otros.length ? '<p class="ac-modal-en">' + esc(sub) + (otros.length ? (sub ? " · " : "") + "también: " + otros.map(esc).join(", ") : "") + "</p>" : "") +
       '<div class="ac-typeline"><span>' + esc(tipo) + '</span><span class="ac-mana">' + conSimbolos(c.m || "") + "</span></div>" +
       (texto ? '<div class="ac-oracle">' + textoReglas(texto) + "</div>" : "") +
-      (hayES ? '<button type="button" class="ac-linkbtn" style="align-self:flex-start" data-texto-idioma>' + (usarES ? "Ver texto Oracle (inglés, actualizado)" : idiomaNombres === "es" ? "Ver texto impreso en español" : "") + "</button>" : "") +
+      (hayES ? '<button type="button" class="ac-linkbtn" style="align-self:flex-start;margin-left:-6px" data-ficha-idioma>' + (enES ? "Ver en inglés" : "Ver en español") + "</button>" : "") +
       (pt ? '<span class="ac-pt">' + esc(pt) + "</span>" : "") +
       '<div class="ac-specs">' +
       "<div><span>Estado</span><b>" + esc(M.condiciones[p.cd] || p.cd) + " (" + esc(p.cd) + ")</b></div>" +
-      '<div><span>Disponibilidad</span><b data-ok="' + (libres > 0) + '">' + (libres > 0 ? cantidadTxt(libres) + (en ? " más" : "") + " en la bóveda" : "Todas en tu pedido") + (en ? " · " + en + " en tu pedido" : "") + "</b></div>" +
+      '<div><span>Disponibilidad</span><b data-ok="' + (libres > 0) + '">' + (libres > 0 ? cantidadTxt(libres) + (en ? " más" : "") + " en el codex" : "Todas en tu pedido") + (en ? " · " + en + " en tu pedido" : "") + "</b></div>" +
       (c.a ? "<div><span>Ilustración</span><b>" + esc(c.a) + "</b></div>" : "") +
       "</div>" +
       '<dl class="ac-facts">' +
@@ -1898,10 +2006,10 @@
             var cc = C[o.c], q = P[o.mejor], copias = 0
             o.items.forEach(function (j) { copias += P[j].q })
             var varios = unicos(o.items.map(function (j) { return P[j].$ })).length > 1
-            return '<button type="button" class="ac-version" data-ficha="' + o.mejor + '">' + (cc.img ? '<img src="' + imagen(cc, "small") + '" alt="">' : "<span></span>") +
+            return '<a class="ac-version" href="' + esc(enlaceCarta(o.mejor, fichaIdioma)) + '" data-ficha="' + o.mejor + '">' + (cc.img ? '<img src="' + imagen(cc, "small") + '" alt="">' : "<span></span>") +
               "<span><b>" + esc(nombreSet(cc.s)) + "</b><small>#" + esc(cc.cn) + " · " +
               (o.items.length > 1 ? o.items.length + " versiones" : M.acabados[q.f] + " · " + q.cd + " · " + q.lg.toUpperCase()) + " · " + cantidadTxt(copias) +
-              '</small></span><span class="ac-price" style="font-size:15px">' + (varios ? "<small>desde</small>" : "") + formato(q.$) + "</span></button>"
+              '</small></span><span class="ac-price" style="font-size:15px">' + (varios ? "<small>desde</small>" : "") + formato(q.$) + "</span></a>"
           }).join("") + "</div></div>"
         : "") +
       '<div class="ac-buy">' +
@@ -1924,13 +2032,16 @@
   }
 
   function pintarFicha() {
-    var p = P[fichaActual]
+    if (fichaActual < 0) return
+    var p = P[fichaActual], url = enlaceCarta(fichaActual, fichaIdioma)
     if (fichaCarta !== p.c) {
       // otra impresión: se pinta todo, con la carta en la mano
       fichaCarta = p.c
       filtroFormatos = "todos"
       fichaCaja.innerHTML =
-        '<button type="button" class="ac-icon ac-modal-close" data-cerrar-ficha aria-label="Cerrar ficha">' + CERRAR + "</button>" +
+        (vistaCarta ? "" :
+          '<a class="ac-icon ac-modal-pestana" data-pestana target="_blank" rel="noopener" aria-label="Abrir esta carta en otra pestaña" title="Abrir en otra pestaña">' + PESTANA + "</a>" +
+          '<button type="button" class="ac-icon ac-modal-close" data-cerrar-ficha aria-label="Cerrar ficha">' + CERRAR + "</button>") +
         '<div class="ac-modal-grid"><div class="ac-modal-img">' + imagenFicha(fichaActual) + '</div><div class="ac-modal-info"></div></div>'
       var flip = $(".ac-flip", fichaCaja)
       giro3d = flip ? K.carta3d(flip) : null
@@ -1941,6 +2052,11 @@
       $$("[data-acabado]", fichaCaja).forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.acabado === p.f)) })
     }
     $(".ac-modal-info", fichaCaja).innerHTML = infoFicha(fichaActual)
+    if (vistaCarta) {
+      // el título y la dirección de la pestaña siguen a la versión elegida
+      document.title = nombreEn(C[p.c], fichaIdioma) + " · " + TIENDA
+      try { history.replaceState(null, "", url) } catch (e) {}
+    } else $("[data-pestana]", fichaCaja).setAttribute("href", url)
   }
   function dato(t, v) {
     return "<div><dt>" + esc(t) + "</dt><dd>" + esc(v) + "</dd></div>"
@@ -1966,10 +2082,10 @@
       if (giro3d) giro3d.voltear()
       return
     }
-    if (e.target.closest("[data-texto-idioma]")) {
-      textoIngles = !textoIngles
+    if (e.target.closest("[data-ficha-idioma]")) {
+      fichaIdioma = fichaIdioma === "es" ? "en" : "es"
       pintarFicha()
-      enfocar("[data-texto-idioma]")
+      enfocar("[data-ficha-idioma]")
       return
     }
     var ac = e.target.closest("[data-acabado]")
@@ -1991,13 +2107,19 @@
     }
     if (e.target.closest("[data-ver-pedido]")) return abrirCarrito()
     if (e.target.closest("[data-agregar-ficha]")) {
-      // como en TOP DECK: la ficha se cierra y la carta vuela al carrito
-      var flip = $(".ac-flip", fichaCaja)
-      if (agregar(fichaActual, cantFicha, flip ? flip.getBoundingClientRect() : null)) cerrarFicha()
+      // como en TOP DECK: la carta vuela al carrito y la vista rápida se cierra; la pestaña propia sigue ahí
+      var flip = $(".ac-flip", fichaCaja), cant = cantFicha
+      cantFicha = 1
+      if (agregar(fichaActual, cant, flip ? flip.getBoundingClientRect() : null)) {
+        if (vistaCarta) enfocar("[data-agregar-ficha]")
+        else cerrarFicha()
+      }
       return
     }
     var v = e.target.closest(".ac-version[data-ficha]")
-    if (v) {
+    // en su propia pestaña, cada impresión es un enlace a su página
+    if (v && !vistaCarta && !paraElNavegador(e)) {
+      e.preventDefault()
       e.stopPropagation()
       fichaActual = +v.dataset.ficha
       cantFicha = 1
@@ -2037,11 +2159,13 @@
       abrirCheckout()
       return
     }
+    // las cartas son enlaces a su propia página: un clic normal abre la vista rápida aquí mismo y los
+    // demás (la rueda, Ctrl, el menú del botón derecho) los atiende el navegador en otra pestaña
     var f = e.target.closest("[data-ficha]")
-    if (f && !f.closest("#fichaCaja") && !f.closest("#checkoutCaja")) {
+    if (f && !vistaCarta && !fichaCaja.contains(f) && !paraElNavegador(e)) {
       e.preventDefault()
       if (f.closest("#carrito")) cerrarCarrito()
-      abrirFicha(+f.dataset.ficha)
+      abrirFicha(+f.dataset.ficha, f.closest("#grid") ? idiomaVista : "en")
     }
   })
 
@@ -2054,7 +2178,7 @@
       else if (raiz.dataset.panel) cerrarPanel()
       else if (!menu.hidden) cerrarMenu()
     }
-    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ficha.hidden && checkout.hidden) {
+    if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ficha.hidden && checkout.hidden && !vistaCarta) {
       e.preventDefault()
       inputQ.focus()
       inputQ.scrollIntoView({ behavior: V.reducido ? "auto" : "smooth", block: "center" })
@@ -2074,16 +2198,16 @@
     }
     $("#destacadasInfo").textContent = lista.length + " cartas · desde " + formato(lista.length ? P[lista[lista.length - 1]].$ : 0)
     $("#destacadasGrid").innerHTML = lista.map(function (i, k) {
-      var p = P[i], c = C[p.c], n = nombre(c), sub = subnombre(c), en = carrito[p.k] || 0
+      var p = P[i], c = C[p.c], n = c.n, sub = subnombreEn(c, "en"), en = carrito[p.k] || 0, url = enlaceCarta(i)
       var pop = c.er ? Math.max(0.05, Math.min(1, 1 - Math.log10(c.er) / Math.log10(40000))) : 0
-      return '<article class="ac-card" data-ficha="' + i + '" tabindex="-1">' +
+      return '<article class="ac-card">' +
         '<div class="ac-card-top" data-apuntar><div class="ac-card-fill" data-relleno="' + k + '" style="background:' + V.cieloCss(102 * 31 + k * 7, { estrellas: 30 }) + '"></div>' +
         '<span class="ac-card-code">#' + String(k + 1).padStart(3, "0") + "</span>" +
         (c.img ? '<img class="ac-card-img" src="' + imagen(c, "normal") + '" alt="" loading="lazy">' : "") + "</div>" +
         '<div class="ac-card-body"><span class="ac-chip" data-r="' + c.r + '"><i></i>' + M.rarezas[c.r] + " · " + esc(c.s.toUpperCase()) + (p.f !== "n" ? " · Foil" : "") + "</span>" +
-        '<h3><button type="button" data-ficha="' + i + '" style="text-align:left">' + esc(n) + "</button></h3><p>" + esc(sub ? sub + " · " : "") + esc(nombreSet(c.s)) + "</p>" +
+        '<h3><a href="' + esc(url) + '" data-ficha="' + i + '" draggable="false">' + esc(n) + "</a></h3><p>" + esc(sub ? sub + " · " : "") + esc(nombreSet(c.s)) + "</p>" +
         (pop ? '<div style="display:flex;flex-direction:column;gap:6px"><div class="ac-bar" role="img" aria-label="Popularidad en EDHREC"><i data-pop="' + pop.toFixed(3) + '"></i></div><span class="ac-mono" style="color:var(--ac-muted)">#' + c.er.toLocaleString("es-CO") + " en EDHREC</span></div>" : "") +
-        '<div class="ac-card-foot"><span class="ac-price">' + formato(p.$) + '</span><button type="button" class="ac-add" data-agregar="' + i + '" data-texto="1" data-en-carrito="' + (en > 0) + '"' + (en >= p.q ? " disabled" : "") + ">Agregar</button></div>" +
+        '<div class="ac-card-foot"><span class="ac-price">' + formato(p.$) + "</span>" + botonPestana(url, n) + '<button type="button" class="ac-add" data-agregar="' + i + '" data-texto="1" data-en-carrito="' + (en > 0) + '"' + (en >= p.q ? " disabled" : "") + ">Agregar</button></div>" +
         "</div></article>"
     }).join("")
     animarBarras()
@@ -2095,7 +2219,8 @@
   }
   $("#destacadasBloque").addEventListener("ac-visible", animarBarras)
   $("#destacadasGrid").addEventListener("pointermove", function (e) {
-    var t = e.target.closest("[data-apuntar]")
+    // el enlace del nombre cubre toda la carta, así que el cielo se busca desde ella
+    var t = $("[data-apuntar]", e.target.closest(".ac-card") || this)
     if (!t) return
     var r = t.getBoundingClientRect()
     t.style.setProperty("--px", (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%")
@@ -2216,12 +2341,25 @@
 
   /* ========================================================== arranque */
 
-  sincronizarPanel()
-  buscar()
-  pintarDestacadas()
-  pintarSetWidget()
-  pintarTiposSet()
-  pintarListaSets()
   pintarCarrito()
+  if (vistaCarta) abrirVistaCarta()
+  else {
+    sincronizarPanel()
+    buscar()
+    pintarDestacadas()
+    pintarSetWidget()
+    pintarTiposSet()
+    pintarListaSets()
+    // el vocabulario que reconoce el idioma de la búsqueda se arma de a poco, en los ratos libres de la
+    // página; el cielo animado puede no dejar ninguno, así que cada trozo tiene un plazo
+    var descanso = function (f) {
+      if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 150 })
+      else setTimeout(f, 60)
+    }
+    descanso(function preparar() {
+      var hasta = performance.now() + 8
+      if (!B.prepararIdioma(function () { return performance.now() < hasta })) descanso(preparar)
+    })
+  }
   V.revelar()
 })()

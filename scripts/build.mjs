@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Arcane Codex — arma la versión publicable en dist/ (npm run build). Es lo que corre Netlify.
+// Codex Hobby Center — arma la versión publicable en dist/ (npm run build). Es lo que corre Netlify.
 //
 // Copia la página tal cual (index.html, assets/, data/*.js, manifiesto y service worker), sin
 // los CSV, la caché ni los scripts. Después revisa que exista todo lo que enlazan index.html y

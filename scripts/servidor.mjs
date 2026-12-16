@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Arcane Codex — servidor local, sin dependencias.
+// Codex Hobby Center — servidor local, sin dependencias.
 //
 //   npm run dev                       sirve la carpeta del proyecto en http://localhost:8765
 //   npm run preview                   arma dist/ y lo sirve: es lo mismo que publica Netlify
@@ -116,7 +116,7 @@ servidor.on("error", (e) => {
 
 servidor.listen(puerto, red ? "0.0.0.0" : "127.0.0.1", () => {
   const que = soloPublico ? "carpeta del proyecto" : relative(RAIZ, carpeta) || carpeta
-  console.log(`Arcane Codex (${que}) en http://localhost:${puerto}`)
+  console.log(`Codex Hobby Center (${que}) en http://localhost:${puerto}`)
   if (red) {
     for (const lista of Object.values(networkInterfaces())) {
       for (const d of lista || []) if (d.family === "IPv4" && !d.internal) console.log(`  en tu red: http://${d.address}:${puerto}`)
