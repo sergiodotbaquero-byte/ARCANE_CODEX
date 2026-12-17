@@ -1,19 +1,23 @@
 // Codex Hobby Center — qué archivos forman la página publicada.
 //
 // Lo usan el build (dist/) y el servidor local. Todo lo que no está en esta lista se queda en
-// tu equipo: los CSV del inventario (traen precios de compra), data/cache/, scripts/, README…
+// tu equipo: los CSV del inventario (traen precios de compra), data/cache/, la base de datos local
+// (datos/), el código del servidor (trastienda/), scripts/, README…
 
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 
 /** Archivos sueltos de la raíz que se publican. */
-export const ARCHIVOS = ["index.html", "manifest.webmanifest", "sw.js"]
+export const ARCHIVOS = ["index.html", "manifest.webmanifest", "staff/index.html", "sw.js"]
 
 /** Carpetas que se publican completas. */
 export const CARPETAS = ["assets"]
 
-/** De data/ solo los .js y .json de primer nivel (la caché de Scryfall no). */
-const DATOS = /^data\/[^/]+\.(?:js|json)$/
+/** El panel del staff: se publica, pero no hace parte de la tienda ni de su copia sin conexión. */
+export const esPanel = (rel) => /^(?:staff\/|assets\/js\/staff\/|assets\/css\/staff\.css$|data\/huellas\/)/.test(rel)
+
+/** De data/ solo los .js y .json de primer nivel y las firmas del escáner (la caché de Scryfall no). */
+const DATOS = /^data\/(?:[^/]+\.(?:js|json)|huellas\/(?:\d{3}\.bin|modelo\.bin|indice\.json))$/
 
 /** ¿Se publica este archivo? `rel` es la ruta relativa a la raíz del proyecto (con / o \). */
 export function esPublico(rel) {
@@ -35,9 +39,10 @@ export function listarPublicos(raiz) {
   }
   for (const a of ARCHIVOS) if (existsSync(join(raiz, a))) lista.push(a)
   for (const c of CARPETAS) if (existsSync(join(raiz, c))) recorrer(c)
-  if (existsSync(join(raiz, "data"))) {
-    for (const nombre of readdirSync(join(raiz, "data"))) {
-      const r = `data/${nombre}`
+  for (const c of ["data", "data/huellas"]) {
+    if (!existsSync(join(raiz, c))) continue
+    for (const nombre of readdirSync(join(raiz, c))) {
+      const r = `${c}/${nombre}`
       if (esPublico(r) && statSync(join(raiz, r)).isFile()) lista.push(r)
     }
   }

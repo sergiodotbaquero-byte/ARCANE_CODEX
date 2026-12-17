@@ -1,43 +1,146 @@
 # Codex Hobby Center · tienda de cartas sueltas de Magic
 
-Página estática (HTML, CSS y JavaScript sin dependencias) para vender las cartas del inventario.
+Tienda para vender las cartas del inventario, con cuentas para los clientes y un panel para el equipo.
 El diseño sigue la identidad visual de la marca (ver «Identidad visual»); los datos de cada carta vienen de Scryfall.
-Se maneja con Node.js (sin paquetes que instalar), se publica en Netlify y se instala como app.
+Está hecha con HTML, CSS y JavaScript sin dependencias: se maneja con Node.js (sin paquetes que instalar), se publica en Netlify y se instala como app.
 
 - **Buscador en inglés y en español** que tolera tildes, mayúsculas y errores de ortografía (`eskeleto`, `berdiguardian`, `contra hechiso`). Las cartas salen en inglés, salvo que la búsqueda esté en español.
 - **Filtros de Scryfall**: color, identidad, tipo, valor de maná, rareza, edición, formato, fuerza/resistencia, habilidades, acabado, idioma, precio, artista, año, borde, marco y más, en un menú desplegable o escritos en el buscador.
 - **Cada carta tiene su propia página**: se mira en una vista rápida o se abre en otra pestaña, y el carrito es el mismo en todas.
 - **Compra como en TOP DECK**: cada impresión es una sola carta en la vitrina (con sus versiones de acabado, estado e idioma), se agrega con la bolsa y vuela al carrito; la ficha se gira y se voltea, y el selector de cantidad avisa cuando no quedan más copias. Ver «Cómo compran los clientes».
-- **Pedido sin cuentas**: el cliente escribe sus datos y elige la entrega, y el pedido sale escrito por WhatsApp (o se copia para pegarlo en cualquier chat), con un recibo y su número.
+- **Pedidos**: el cliente escribe sus datos y elige la entrega; no necesita cuenta. Con la base de datos conectada, el pedido queda registrado y aparta las copias. Sin ella, sale escrito por WhatsApp (o se copia para pegarlo en cualquier chat).
+- **Cuentas de clientes** (opcionales): guardan la dirección, muestran en qué va cada pedido, dejan cancelarlo mientras no esté pagado y volver a pedir lo mismo.
+- **Panel de staff** en `/staff/`: ventas y analíticas, pedidos, clientes, inventario, carga de cartas (con la cámara, a mano o desde archivos) y usuarios con roles. Ver [Panel de staff](#panel-de-staff).
 - **App instalable (PWA)**: se instala en el teléfono o el computador y abre sin conexión con la última copia.
 
 ## Abrir la página
 
-Doble clic en `index.html`: funciona sin servidor. Hace falta internet para las fuentes y las imágenes de Scryfall.
+Doble clic en `index.html`: la tienda funciona sin servidor. Hace falta internet para las fuentes y las imágenes de Scryfall.
 
-Con [Node.js](https://nodejs.org) 18 o más reciente, desde la carpeta del proyecto:
+Para las cuentas, los pedidos y el panel hace falta [Node.js](https://nodejs.org) 22.13 o más reciente. Desde la carpeta del proyecto:
 
 ```powershell
 npm run dev
 ```
 
-y abre <http://localhost:8765>. No hace falta `npm install`: no hay dependencias. Para probar en el teléfono dentro de la misma red, usa `npm run dev -- --red` y abre la dirección que aparece en la consola.
+y abre <http://localhost:8765> (la tienda) o <http://localhost:8765/staff/> (el panel). No hace falta `npm install`: no hay dependencias. Para probar en el teléfono dentro de la misma red, usa `npm run dev -- --red` y abre la dirección que aparece en la consola.
 
-`python -m http.server 8765 --bind 127.0.0.1` también sirve en tu equipo, pero no lo abras a la red: entregaría los CSV. El servidor de Node solo entrega lo que se publica.
+Usa siempre este servidor: solo entrega lo que se publica. Otros, como `python -m http.server`, entregarían también los CSV y la base de datos.
 
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor local con la carpeta del proyecto. Otro puerto: `npm run dev -- --puerto 9000` |
+| `npm run demo` | La tienda y el panel con un año de ventas inventadas, en una base aparte, para mirar y practicar |
 | `npm run build` | Arma `dist/`, la versión que se publica |
 | `npm run preview` | Arma `dist/` y la sirve: es exactamente lo que publica Netlify |
 | `npm start` | Sirve `dist/` en hostings que corren Node (usa la variable `PORT`) |
-| `npm run inventario` | Regenera `data/inventario.js` desde los CSV (corre el script de Python) |
+| `npm run catalogo` | Pasa el inventario de la base de datos al catálogo que se publica con la página |
+| `npm run huellas` | Prepara el escáner para reconocer las cartas nuevas del catálogo (Python con Pillow y numpy) |
+| `npm run clave -- correo` | Da un enlace para elegir una clave nueva cuando nadie de administración puede entrar |
+| `npm run inventario` | Arma el catálogo desde cero con los CSV, sin base de datos (Python) |
 | `npm run precios` | Pone al día los precios de mercado y la TRM en `data/precios.js` (ver [Precios y TRM](#precios-y-trm)) |
 | `npm run iconos` | Vuelve a dibujar los íconos de la app |
+| `npm test` | Corre las pruebas del servidor, de la lectura de archivos, del escáner y de lo que se publica |
+
+## Panel de staff
+
+### Entrar por primera vez
+
+1. Corre `npm run dev` y abre <http://localhost:8765/staff/>.
+2. Crea la primera cuenta. Es la de administración, y en tu propio equipo no pide ningún código.
+3. En **Usuarios y roles**, invita al resto del equipo: el panel te da un enlace para cada persona y ella elige su clave.
+
+Todo queda en `datos/tienda.db`: cuentas, pedidos, clientes y movimientos. Ese archivo no va al repositorio, así que haz una copia de vez en cuando. Mientras no exista la primera cuenta, la tienda no registra pedidos ni cuentas de clientes: funciona con el catálogo publicado.
+
+Para conocer el panel sin tocar nada, `npm run demo` lo abre con ventas y clientes inventados; las cuentas de ejemplo salen en la consola.
+
+### Qué puede hacer cada rol
+
+| Rol | Resumen | Pedidos | Clientes | Inventario | Cargar cartas | Usuarios |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Administración | sí | sí | sí | sí | sí | sí |
+| Ventas | sí | sí | sí | sí | sí | |
+| Inventario | | | | sí | sí | |
+| Cliente: solo su cuenta, en la tienda | | | | | | |
+
+Los permisos se revisan en el servidor, no solo en la pantalla. La sesión del equipo dura hasta 12 horas sin uso, y la de un cliente, hasta 60 días.
+
+### Las secciones
+
+- **Resumen**: ventas, pedidos pagados, compra promedio y cancelados del periodo contra el anterior, lo más vendido y lo que está por atender.
+- **Pedidos**: cada pedido pasa por *esperando pago → pagado → en preparación → enviado* (o *listo para entregar*) *→ entregado*. La ficha trae la lista para sacar las cartas de la caja y un mensaje de WhatsApp ya escrito para cada paso. Al cancelar, las copias vuelven al inventario.
+- **Clientes**: el CRM de la tienda. Junta a quienes tienen cuenta y a quienes compraron sin ella (se reconocen por el celular), con su historial, notas y etiquetas que solo ve el equipo.
+- **Inventario**: buscar, sumar o sacar copias con su motivo, poner un precio fijo, ver todos los movimientos y exportar un CSV.
+- **Cargar cartas**: las tres maneras de aquí abajo.
+- **Usuarios y roles**: invitar, cambiar el rol, desactivar cuentas y dar enlaces para una clave nueva.
+
+### Cargar cartas
+
+Las tres maneras llenan la misma lista, que se revisa antes de subir. Nada entra al inventario hasta tocar **Subir**, y cada carga se puede deshacer entera mientras no se hayan vendido sus copias.
+
+- **Escanear**: se pone una carta frente a la cámara, se anota sola y se pone la siguiente encima. Con la barra espaciadora (o **+1 copia**) se suma otra igual. También recibe fotos ya tomadas.
+- **A mano**: con un código corto, `fdn 212 x3 foil` (edición, número, copias, acabado), o buscando por el nombre en inglés o en español.
+- **Subir archivos**: los CSV de ManaBox, Moxfield, Archidekt, Deckbox, Dragon Shield y TCGplayer, uno hecho en Excel o una lista de texto como las de los mazos. Si un archivo ya se había subido, avisa.
+
+**Los precios de compra de los archivos se descartan en el navegador: nunca llegan al servidor.**
+
+### El escáner
+
+Compara el dibujo de la carta con las firmas de `data/huellas/`; no lee texto, así que sirve en cualquier idioma. Las imágenes de la cámara no salen del equipo. Cuando un mismo dibujo salió en varias ediciones, mira el símbolo y el número, y si queda alguna duda marca la carta para revisarla.
+
+- Reconoce los dibujos que ya están en `data/huellas/`: los de las cartas del catálogo. Las demás se agregan a mano. Después de cargar cartas nuevas, `npm run catalogo` y `npm run huellas` las suman.
+- Una edición completa: `npm run huellas -- --edicion fdn tmt`.
+- Todo Magic: `npm run huellas -- --todas`. Lee unos 850 MB de Scryfall una sola vez, tarda entre 35 y 40 minutos y deja unos 5 MB en el proyecto. Se puede cortar y seguir después.
+- No distingue si la carta es foil, su estado ni su idioma: eso se elige arriba antes de escanear.
+- El navegador solo deja usar la cámara en páginas seguras: la publicada (https) o `localhost`. Desde el teléfono por la red local se pueden subir fotos.
+
+## Conectar la base de datos
+
+La página publicada funciona sin base de datos, con el catálogo publicado y los pedidos por mensaje. Para tener cuentas, pedidos registrados y panel en internet usa [Turso](https://turso.tech), que tiene un plan gratis.
+
+1. Crea una cuenta en Turso y una base de datos en la región **US East (Ohio)**, donde corren por defecto las funciones de Netlify. Si te deja elegir el motor, escoge **libSQL**. Copia su dirección (`libsql://…`) y crea una llave de acceso (*token*) para leer y escribir.
+2. En Netlify, en la configuración del proyecto, abre **Environment variables** y agrega:
+
+   | Variable | Valor |
+   |---|---|
+   | `TURSO_DATABASE_URL` | La dirección de la base |
+   | `TURSO_AUTH_TOKEN` | La llave. Márcala como secreta |
+   | `CODIGO_INSTALACION` | Un texto que inventes, de 12 caracteres o más. Evita que otra persona cree la primera cuenta |
+
+3. Vuelve a publicar la página para que lea las variables.
+4. Abre `/staff/` en la página publicada y crea la primera cuenta con ese código. En ese momento la base recibe todo el catálogo publicado, con sus copias. Si la dirección o la llave quedaron mal copiadas, el panel te dice cuál revisar.
+
+Nunca escribas la llave en un archivo del proyecto: el repositorio es público.
+
+**Desde ahí manda la base publicada.** Carga las cartas y mueve copias en el panel publicado, no en el de tu equipo: son dos bases distintas y no se mezclan. De un catálogo nuevo, la base publicada solo toma las cartas que no tenía; las copias de las que ya tiene no cambian.
+
+Una tarea corre cada día a las 6:37 a. m.: renueva los precios de las cartas cargadas desde el panel, completa nombres en español y borra sesiones vencidas. También mantiene despierta la base, que en el plan gratis se archiva tras 10 días sin uso.
+
+Para usar `npm run catalogo` o `npm run clave` con la base publicada, define antes las dos variables de Turso en esa ventana:
+
+```powershell
+$env:TURSO_DATABASE_URL = "libsql://…"
+$env:TURSO_AUTH_TOKEN = Read-Host "Llave de Turso"
+npm run catalogo
+```
+
+**Datos personales**: la base guarda nombres, celulares, correos y direcciones. Al crear la cuenta, o al hacer un pedido sin ella, el cliente autoriza ese uso y puede leer para qué es. El texto está en `PRIVACIDAD`, dentro de `assets/js/cuenta.js`: revísalo antes de publicar.
 
 ## Actualizar el inventario
+
+Las cartas se cargan en el panel (ver [Cargar cartas](#cargar-cartas)). Con la base de datos conectada se ven en la tienda de inmediato.
+
+`data/inventario.js` y `data/precios.js` son la foto del catálogo que viaja con la página: lo que se ve sin base de datos, sin internet y en el primer segundo. Para ponerla al día después de cargar cartas:
+
+1. `npm run catalogo` la rehace con lo que hay en la base.
+2. `npm run huellas` le enseña al escáner las cartas nuevas.
+3. Sube al repositorio los cambios de `data/`.
+
+### Desde cero, con los CSV
+
+Sirve para empezar sin base de datos. Si existe `datos/tienda.db` el script no corre, porque borraría del catálogo lo que se cargó en el panel; para usarlo de todas formas, agrega `--forzar`.
 
 1. Deja los CSV del inventario en la carpeta del proyecto (o en una subcarpeta `inventario/`). Sirven las exportaciones de **ManaBox** y las listas tipo **list_export**. Se leen todos los `.csv`.
 2. Ejecuta, desde la carpeta del proyecto, `npm run inventario` o directamente:
@@ -55,7 +158,7 @@ El script consulta la API de Scryfall y escribe `data/inventario.js`, que es lo 
 - CSV en otra carpeta: `python scripts/construir_inventario.py --csv "ruta/a/la/carpeta"`.
 - De cada fila se usan el ID de Scryfall, la edición y el número, el acabado (normal, foil o grabado), el estado, el idioma, la cantidad y la fecha en que se agregó. Las filas repetidas se suman.
 - **Los precios de compra de los CSV nunca se leen ni se publican.** Si Scryfall no tiene precio de mercado para una carta, se aplica el mínimo por rareza de `config.js`.
-- Si la carta física está en español (u otro idioma), la página muestra esa impresión. Los nombres y textos en español salen de las impresiones en español de Scryfall; hoy cubren el 97 % del inventario.
+- Si la carta física está en español (u otro idioma), la página muestra esa impresión. Los nombres y textos en español salen de las impresiones en español de Scryfall; hoy cubren el 98 % del inventario.
 
 ## Precios y TRM
 
@@ -63,7 +166,7 @@ Cada precio sale del precio de mercado de TCGplayer que publica Scryfall (en dó
 
 > precio = USD × TRM × `margen` × `recargoFoil` (solo foils) × factor del estado, nunca menos del mínimo por rareza, redondeado hacia arriba.
 
-`npm run precios` consulta las dos fuentes y escribe `data/precios.js` (61 consultas a Scryfall, menos de un minuto). Si ese archivo falta o es de otro inventario, la página usa los precios con los que se generó el inventario. Si una carta en otro idioma no tiene precio propio, se usa el de su impresión en inglés.
+`npm run precios` consulta las dos fuentes y escribe `data/precios.js` (71 consultas a Scryfall, cerca de un minuto). Si ese archivo falta o es de otro inventario, la página usa los precios con los que se generó el inventario. Si una carta en otro idioma no tiene precio propio, se usa el de su impresión en inglés. Las cartas cargadas en el panel que todavía no están en ese archivo toman su precio de la base de datos.
 
 ```powershell
 npm run precios               # escribe data/precios.js si toca (reglas abajo)
@@ -113,8 +216,9 @@ La experiencia de compra viene de la tienda TOP DECK (que a su vez partió de co
 3. **Vista rápida u otra pestaña**: un clic en la carta abre su ficha ahí mismo. Con la rueda del ratón, `Ctrl` + clic o el botón de la flecha se abre en otra pestaña, en su propia página (`?carta=fdn-192`: edición y número), que también se puede compartir o guardar en favoritos. Lo que se agrega en una pestaña aparece en las demás.
 4. **Ficha**: la carta se arrastra para girarla y un toque la voltea (las de dos caras muestran su reverso; las demás, el dorso de la casa). Debajo se elige el acabado y, si hay varias, la versión de estado e idioma. La cantidad no pasa de las copias libres: en el límite el selector tiembla y dice por qué. Al agregar, la carta vuela al carrito y la vista rápida se cierra; la página propia sigue abierta.
 5. **Carrito**: cada línea tiene su selector (en cero se quita, con «Deshacer») y papelera. El total rueda hasta el valor nuevo.
-6. **Finalizar pedido**: nombre, celular y correo opcional; envío a domicilio (dirección y ciudad) o entrega en persona; notas. Si el cliente lo pide, sus datos quedan guardados solo en su navegador. El pedido sale por WhatsApp, o se copia si `whatsapp` está vacío.
+6. **Finalizar pedido**: nombre, celular y correo opcional; envío a domicilio (dirección y ciudad) o entrega en persona; notas. Si el cliente lo pide, sus datos quedan guardados solo en su navegador. Con la base de datos conectada, el pedido queda registrado y aparta las copias; si un precio o las copias cambiaron mientras compraba, la página lo avisa antes de confirmar. Sin ella, sale por WhatsApp, o se copia si `whatsapp` está vacío.
 7. **Recibo**: número del pedido, los pasos que siguen y un tiquete con lo que pidió. «Ver tu último pedido» lo vuelve a abrir desde el carrito vacío.
+8. **Cuenta** (opcional): se crea desde el recibo o con el botón de la cuenta. Al crearla, el pedido que se hizo sin ella queda guardado ahí.
 
 No hay pasarela de pago: el pago y la entrega se acuerdan por mensaje.
 
@@ -148,11 +252,13 @@ La página no explica estos filtros, para no llenar el buscador de texto: son un
 
 **Netlify**: conecta el repositorio de GitHub. `netlify.toml` le indica que corra `npm run build` y publique la carpeta `dist/`, así que no hay nada que configurar en la interfaz. Cada `git push` a `main` publica una versión nueva.
 
-`npm run build` copia la página tal cual: `index.html`, `manifest.webmanifest`, `sw.js`, `assets/` y los `.js` de `data/`. Nunca copia los CSV, `data/cache/` ni los scripts. Si la página enlaza un archivo que no existe, el build falla en vez de publicar una página rota.
+`npm run build` copia la página tal cual: `index.html`, `staff/`, `manifest.webmanifest`, `sw.js`, `assets/`, los `.js` de `data/` y `data/huellas/`. Nunca copia los CSV, `data/cache/`, la base de datos, el código del servidor ni los scripts. Si la página enlaza un archivo que no existe, el build falla en vez de publicar una página rota.
 
-En otros hostings estáticos (Cloudflare Pages, Vercel, GitHub Pages…) usa el mismo comando y la carpeta `dist/`. En un hosting de Node: `npm run build` y después `npm start`.
+Las cuentas, los pedidos y el panel viven en las funciones de `netlify/functions/`. Para encenderlos, sigue [Conectar la base de datos](#conectar-la-base-de-datos).
 
-**Nunca subas los CSV ni `data/cache/`**; el `.gitignore` ya los deja fuera del repositorio. Después de actualizar el inventario, sube `data/inventario.js` y `data/precios.js`.
+En otros hostings estáticos (Cloudflare Pages, Vercel, GitHub Pages…) usa el mismo comando y la carpeta `dist/`: la tienda funciona, pero sin cuentas ni panel. En un hosting de Node, `npm run build` y después `npm start` incluyen todo. Si no defines `CODIGO_INSTALACION`, el código para crear la primera cuenta sale en la consola cuando alguien abre el panel.
+
+**Nunca subas los CSV, `data/cache/` ni `datos/`**; el `.gitignore` ya los deja fuera del repositorio. Después de actualizar el inventario, sube todo lo que cambió en `data/`.
 
 ## App instalable (PWA)
 
@@ -189,19 +295,31 @@ La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (esa carpeta
 | `assets/js/magia.js` | Sello, astrolabio, cielos estrellados, cintas y efectos |
 | `assets/js/compra.js` | Piezas de la compra: selector de cantidad, carta que vuela al carrito, carta 3D de la ficha, inclinación de la vitrina, cifras que ruedan y código de barras del recibo |
 | `assets/js/app.js` | Catálogo, filtros, ficha de carta (vista rápida y página propia), carrito, finalizar pedido y recibo, destacadas y ediciones |
+| `assets/js/precio.js` | Cómo se calcula cada precio; lo usan la tienda, el panel y el servidor |
+| `assets/js/pedir.js`, `conexion.js`, `cuenta.js` | Hablar con el servidor, traer los cambios del inventario y la cuenta del cliente |
+| `staff/index.html`, `assets/css/staff.css` | La página y el diseño del panel |
+| `assets/js/staff/` | El panel, un archivo por sección; el escáner está en `escaner.js` y `vision.js` |
 | `assets/js/pwa.js` | Registra el service worker y muestra «Instalar app» |
 | `assets/icons/` | Íconos de la app (generados con `npm run iconos`) y el sello de la pestaña (`sello.svg`) |
 | `manifest.webmanifest` | Nombre, colores e íconos de la app instalable |
 | `sw.js` | Service worker: copia de la página para usarla sin conexión |
 | `data/inventario.js` | Inventario generado (no editar a mano) |
 | `data/precios.js` | Precios de mercado y TRM más recientes (generado, no editar a mano) |
-| `scripts/construir_inventario.py` | Genera el inventario a partir de los CSV y Scryfall |
+| `data/huellas/` | Las firmas con las que el escáner reconoce las cartas (generadas con `npm run huellas`) |
+| `datos/` | La base de datos de tu equipo (no va al repositorio) |
+| `trastienda/` | El servidor: cuentas, permisos, pedidos, inventario, cartas y analíticas. No se publica |
+| `netlify/functions/` | Conecta el servidor con Netlify: `api.mjs` atiende `/api/` y `diario.mjs` es la tarea del día |
+| `pruebas/` | Pruebas automáticas, con una base en memoria y un Turso simulado |
+| `scripts/catalogo.mjs` | Pasa la base de datos al catálogo publicado |
+| `scripts/huellas.py` | Prepara el escáner con las imágenes de Scryfall |
+| `scripts/demo.mjs`, `scripts/clave.mjs` | Datos de ejemplo y claves olvidadas |
+| `scripts/construir_inventario.py` | Genera el inventario a partir de los CSV y Scryfall, sin base de datos |
 | `scripts/actualizar_precios.mjs` | Trae los precios de Scryfall y la TRM, y escribe `data/precios.js` |
 | `.github/workflows/precios.yml` | Corre el script de precios todos los días en GitHub |
 | `package.json` | Comandos de npm (sin dependencias) |
 | `netlify.toml` | Configuración de Netlify: build, carpeta publicada y cabeceras |
 | `scripts/build.mjs` | Arma `dist/` y revisa que no falte nada |
-| `scripts/servidor.mjs` | Servidor local |
+| `scripts/servidor.mjs` | Servidor local: la página y `/api/` |
 | `scripts/publico.mjs` | Lista de lo que se publica; la usan el build y el servidor |
 | `scripts/iconos.mjs` | Dibuja los íconos de la app |
 | `dist/` | Versión publicable que arma el build (no va al repositorio) |

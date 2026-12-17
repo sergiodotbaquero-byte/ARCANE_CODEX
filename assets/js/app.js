@@ -183,8 +183,12 @@
   )
 
   /* ===================================================================
-     A partir de aquí todo depende del inventario (data/inventario.js)
+     A partir de aquí todo depende del inventario: el publicado (data/inventario.js)
+     más lo que haya cambiado desde entonces en la base de datos (conexion.js)
      =================================================================== */
+  window.AC_NUBE.lista.then(arrancar)
+  function arrancar() {
+  var NUBE = window.AC_NUBE
   if (!D || !D.productos || !D.cartas) {
     $("#conteo").textContent = "Falta el inventario"
     var v0 = $("#vacio")
@@ -193,6 +197,9 @@
     return
   }
 
+  var PR = window.AC_PRECIOS || null, PRECIO = window.AC_PRECIO
+  var fechaPrecios = PRECIO.unir(D, PR) // primero los precios: van en el mismo orden que el inventario publicado
+  var alDia = NUBE.aplicar(D) // ¿las copias que se ven son las de este momento?
   var P = D.productos, C = D.cartas, SETS = D.sets || {}
 
   /* ------------------------------------------------------------ precios */
@@ -206,38 +213,14 @@
       return function (v) { return "$" + Math.round(v).toLocaleString("es-CO") }
     }
   })()
-  // data/precios.js (scripts/actualizar_precios.mjs) trae precios de mercado más
-  // recientes y la TRM del día. Sus precios solo valen si son de este mismo inventario;
-  // si falta o es de otro, se usan los precios con los que se generó el inventario.
-  var PR = window.AC_PRECIOS || null
-  var preciosAlDia = !!(PR && PR.inventario === D.generado && PR.u && PR.u.length === P.length)
-  var TASA = (function () {
-    if ((CFG.moneda || "USD") === "USD") return { valor: 1 }
-    var fija = Number(CFG.tasaUSD)
-    if (CFG.tasaUSD !== "trm" && fija > 0) return { valor: fija }
-    if (PR && PR.tasa && PR.tasa.valor > 0) return PR.tasa
-    return { valor: Number(CFG.tasaRespaldo) || 4000 }
-  })()
-  var factorEstado = CFG.condiciones || {}
-  function calcularPrecio(p) {
-    var c = C[p.c], min = (CFG.minimos && CFG.minimos[c.r]) || 0, v = 0
-    if (p.u != null) {
-      v = p.u * TASA.valor * (CFG.margen || 1)
-      if (p.f !== "n") v *= CFG.recargoFoil || 1
-      var fe = Number(factorEstado[p.cd])
-      if (fe > 0) v *= fe
-    }
-    v = Math.max(v, min)
-    if (CFG.redondeo) v = Math.ceil(v / CFG.redondeo - 1e-9) * CFG.redondeo
-    return v
-  }
+  // La cuenta está en precio.js, que también usan el servidor y el panel
+  var TASA = PRECIO.tasa(CFG, PR)
   var porClave = {}
   // porCarta: las versiones en stock de cada impresión (acabado, estado e idioma), como las ofrece la ficha
   var porCarta = {}
   P.forEach(function (p, i) {
-    if (preciosAlDia && PR.u[i] != null) p.u = PR.u[i]
     p.k = C[p.c].id + "|" + p.f + "|" + p.cd + "|" + p.lg
-    p.$ = calcularPrecio(p)
+    p.$ = PRECIO.calcular(CFG, TASA.valor, { u: p.u, f: p.f, cd: p.cd, r: C[p.c].r, pf: p.pf })
     porClave[p.k] = i
     ;(porCarta[p.c] || (porCarta[p.c] = [])).push(i)
   })
@@ -337,21 +320,22 @@
 
   /* ---------------------------------------------------------- resumen */
 
-  var total = 0, raras = 0, oracles = new Set(), foils = 0
+  var total = 0, raras = 0, oracles = new Set(), foils = 0, conSet = new Set()
   P.forEach(function (p) {
     total += p.q
     var c = C[p.c]
     oracles.add(c.o || c.id)
+    conSet.add(c.s)
     if (c.r === "r" || c.r === "m") raras += p.q
     if (p.f !== "n") foils += p.q
   })
-  var nSets = Object.keys(SETS).length
+  var nSets = conSet.size
   $("#heroNumero").textContent = total.toLocaleString("es-CO")
   $("#navNumero").textContent = cartasTxt(total)
-  $("#credito").textContent = TIENDA + " · Inventario del " + fechaLarga(D.generado)
+  $("#credito").textContent = TIENDA + " · " + (alDia ? "Inventario al momento" : "Inventario del " + fechaLarga(D.generado))
   $("#catalogoTotal").textContent = cartasTxt(total) + " en stock"
   var fechaCat = $("#catalogoFecha")
-  fechaCat.textContent = "Precios del " + fechaLarga(preciosAlDia ? PR.fecha : D.generado)
+  fechaCat.textContent = "Precios del " + fechaLarga(fechaPrecios)
   if (TASA.fuente) {
     // la licencia de los datos de la TRM (CC BY-SA 4.0) pide dar crédito a la fuente
     var trmTxt
@@ -1215,18 +1199,26 @@
 
   /* ========================================================= carrito */
 
+  // Lo que está en el carrito pero no en el catálogo. Con el inventario al día, se vendió; si esta vez
+  // no llegaron las novedades puede ser una carta recién subida: se conserva sin mostrarla.
+  var enEspera = {}, agotadas = []
   function leerCarrito() {
     var guardado = almacen.leer("ac-carrito", {}) || {}, limpio = {}
+    enEspera = {}
+    agotadas = []
     Object.keys(guardado).forEach(function (k) {
-      var i = porClave[k], n = i === undefined ? 0 : Math.max(0, Math.min(P[i].q, guardado[k] | 0))
-      if (n) limpio[k] = n
+      var i = porClave[k], n = Math.max(0, guardado[k] | 0)
+      if (i === undefined) {
+        if (alDia) agotadas.push(k)
+        else if (n) enEspera[k] = n
+      } else if (Math.min(P[i].q, n)) limpio[k] = Math.min(P[i].q, n)
     })
     return limpio
   }
   var carrito = leerCarrito()
   // quieto: el cambio vino de un selector de cantidad del carrito, que ya se actualizó solo
   function guardarCarrito(quieto) {
-    almacen.guardar("ac-carrito", carrito)
+    almacen.guardar("ac-carrito", Object.assign({}, enEspera, carrito))
     pintarCarrito(quieto)
     refrescarBotones()
     if (vistaCarta) pintarFicha()
@@ -1257,7 +1249,9 @@
     })
     return { n: n, t: t }
   }
+  // Con el servidor, el número lo pone la tienda al recibir el pedido; sin él, sale de lo que lleva
   function numeroPedido() {
+    if (NUBE.activa) return ""
     var claves = Object.keys(carrito).sort().map(function (k) { return k + "x" + carrito[k] }).join(",")
     return "#" + String(1000 + (V.hashStr(claves || "vacio") % 9000))
   }
@@ -1316,6 +1310,16 @@
       guardarCarrito()
     })
   }
+  // Las copias que quedan según el servidor: [{ k, quedan }]. El pedido se ajusta a lo que hay.
+  function ponerCopias(lista) {
+    lista.forEach(function (x) {
+      var i = porClave[x.k]
+      if (i !== undefined) P[i].q = x.quedan
+      if (carrito[x.k] > x.quedan) carrito[x.k] = x.quedan
+      if (!carrito[x.k]) delete carrito[x.k]
+    })
+    guardarCarrito()
+  }
   function refrescarBotones() {
     $$("[data-agregar]").forEach(function (b) {
       var p = P[+b.dataset.agregar], n = carrito[p.k] || 0
@@ -1324,15 +1328,18 @@
       if (b.classList.contains("ac-add") && !b.dataset.texto) b.textContent = n ? n + "/" + p.q : "+"
     })
     $$("[data-agregar-de]").forEach(function (b) {
-      var en = 0, libres = 0
+      var en = 0, hay = 0, libres = 0
       b.dataset.agregarDe.split(",").forEach(function (s) {
         var p = P[+s], x = carrito[p.k] || 0
         en += x
+        hay += p.q
         libres += Math.max(0, p.q - x)
       })
       b.dataset.enCarrito = String(en > 0)
       b.disabled = libres <= 0
-      b.title = libres <= 0 ? "Ya tienes todas las copias en tu pedido" : "Agregar al carrito"
+      b.title = libres > 0 ? "Agregar al carrito" : hay ? "Ya tienes todas las copias en tu pedido" : "Agotada"
+      var copias = b.parentNode.querySelector(".ac-stock")
+      if (copias) copias.textContent = hay ? cantidadTxt(hay) : "Agotada"
       var cuenta = b.querySelector("span")
       if (en && !cuenta) b.insertAdjacentHTML("beforeend", "<span>" + en + "</span>")
       else if (en) cuenta.textContent = en
@@ -1350,10 +1357,11 @@
   }
   var focoPrevio = null
   function abrirCarrito() {
+    callarAviso()
     cerrarPanel(true)
     // si la ficha o el pedido están abiertos, ceden su lugar (el foco vuelve luego a donde estaba antes)
-    if (!ficha.hidden) ficha.hidden = true
-    else if (!checkout.hidden) checkout.hidden = true
+    var abierto = modalAbierto()
+    if (abierto) abierto.hidden = true
     else focoPrevio = document.activeElement
     cajon.inert = false
     cajon.dataset.abierto = "true"
@@ -1493,12 +1501,12 @@
       e = { metodo: e0.metodo, direccion: e0.direccion || "", ciudad: e0.ciudad || "", costo: e0.costo !== undefined ? e0.costo : costoEntrega(e0.metodo, r.t) }
     }
     return {
-      numero: numeroPedido(), fecha: new Date().toISOString(), lineas: lineasPedido(), subtotal: r.t, copias: r.n,
+      numero: numeroPedido(), registrado: false, fecha: new Date().toISOString(), lineas: lineasPedido(), subtotal: r.t, copias: r.n,
       cliente: datos.cliente || null, entrega: e, notas: datos.notas || "",
     }
   }
   function textoPedido(ped) {
-    var lineas = ["¡Hola! Quiero hacer este pedido en " + TIENDA + " (" + ped.numero + "):", ""]
+    var lineas = [ped.registrado ? "¡Hola! Hice el pedido " + ped.numero + " en " + TIENDA + ":" : "¡Hola! Quiero hacer este pedido en " + TIENDA + (ped.numero ? " (" + ped.numero + ")" : "") + ":", ""]
     ped.lineas.forEach(function (l) {
       lineas.push(l.n + "× " + l.nombre + (l.sub ? " (" + l.sub + ")" : "") + " — " + l.det + " — " + formato(l.precio * l.n))
     })
@@ -1551,7 +1559,8 @@
   /* ----------------------------------------- finalizar pedido y recibo */
 
   // Como el pago de TOP DECK, pero sin pasarela: tus datos y la entrega, el resumen al lado y el
-  // pedido sale escrito por WhatsApp (o copiado). Después, el recibo con su número y lo que sigue.
+  // pedido queda registrado en la tienda. Sin servidor, sale escrito por WhatsApp (o copiado).
+  // Después, el recibo con su número y lo que sigue.
   var checkout = $("#checkout"), checkoutCaja = $("#checkoutCaja"), reciboActual = null
   var CERRAR = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>'
   var CAMION = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h11v9h-11zM13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>'
@@ -1559,13 +1568,18 @@
   var CHAT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5l1.3-3.9A8 8 0 1 1 8.4 18.7z"/></svg>'
   var VISTO = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>'
 
+  function modalAbierto() {
+    return $$(".ac-modal").filter(function (x) { return !x.hidden })[0]
+  }
   function abrirModal(m) {
+    callarAviso()
+    var otro = modalAbierto()
     if (cajon.dataset.abierto === "true") {
       // el carrito cede su lugar; el foco volverá a donde estaba antes de abrirlo
       cajon.dataset.abierto = "false"
       cajon.inert = true
-    } else if (!ficha.hidden) ficha.hidden = true
-    else if (m.hidden) focoPrevio = document.activeElement
+    } else if (!otro) focoPrevio = document.activeElement
+    else if (otro !== m) otro.hidden = true
     m.hidden = false
     velo.hidden = false
     bloquearScroll(true)
@@ -1592,16 +1606,19 @@
     checkoutCaja.scrollTop = 0
     setTimeout(function () { $(".ac-modal-close", checkoutCaja).focus() }, 60)
   }
-  function cerrarCheckout() {
-    if (checkout.hidden) return
-    checkout.hidden = true
+  function cerrarModal(m) {
+    if (m.hidden) return
+    m.hidden = true
     velo.hidden = true
     bloquearScroll(false)
     if (focoPrevio && focoPrevio.focus) focoPrevio.focus()
   }
+  function cerrarCheckout() {
+    cerrarModal(checkout)
+  }
 
   function campo(nom, etiqueta, valor, o) {
-    var id = "co-" + nom, extra = ' aria-describedby="' + id + '-error"' + (o.max ? ' maxlength="' + o.max + '"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "")
+    var id = (o.pre || "co") + "-" + nom, extra = ' aria-describedby="' + id + '-error"' + (o.max ? ' maxlength="' + o.max + '"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "")
     var control = o.area
       ? '<textarea class="ac-field ac-area" id="' + id + '" name="' + nom + '"' + extra + ">" + esc(valor || "") + "</textarea>"
       : '<input class="ac-field" id="' + id + '" name="' + nom + '" type="' + (o.tipo || "text") + '"' + (o.modo ? ' inputmode="' + o.modo + '"' : "") +
@@ -1628,19 +1645,45 @@
       "<div><dt>Entrega</dt><dd data-co-entrega>" + textoEntrega(costo) + "</dd></div>" +
       '<div class="ac-co-total"><dt>Total</dt><dd data-co-total>' + formato(r.t + (costo || 0)) + (costo == null ? "<small> + envío</small>" : "") + "</dd></div></dl>" +
       '<p class="ac-msg" id="checkoutMsg" role="alert"></p>' +
-      '<button type="submit" class="ac-btn ac-btn-solid ac-co-enviar">' + (CFG.whatsapp ? CHAT + "Enviar pedido por WhatsApp" : "Copiar pedido para enviarlo") + "</button>" +
-      '<p class="ac-co-nota">' + (CFG.whatsapp ? "Se abre WhatsApp con tu pedido escrito: solo tienes que enviarlo." : "Copiamos tu pedido para que lo pegues en el chat de la tienda.") +
-      " Los precios y la disponibilidad se confirman al responderte.</p>"
+      '<button type="submit" class="ac-btn ac-btn-solid ac-co-enviar">' + (NUBE.activa ? "Hacer mi pedido" : CFG.whatsapp ? CHAT + "Enviar pedido por WhatsApp" : "Copiar pedido para enviarlo") + "</button>" +
+      '<p class="ac-co-nota">' +
+      (NUBE.activa
+        ? "Apartamos tus cartas y te escribimos para coordinar el pago" + (CFG.whatsapp ? ". También se abre WhatsApp con el resumen." : " y la entrega.")
+        : (CFG.whatsapp ? "Se abre WhatsApp con tu pedido escrito: solo tienes que enviarlo." : "Copiamos tu pedido para que lo pegues en el chat de la tienda.") +
+          " Los precios y la disponibilidad se confirman al responderte.") + "</p>" +
+      // con la base conectada los datos quedan guardados en la tienda: quien tiene cuenta ya lo autorizó al crearla
+      (NUBE.activa && !NUBE.usuario && window.AC_CUENTA ? '<p class="ac-co-nota">Al hacerlo nos autorizas a usar tus datos para atender este pedido.</p>' + window.AC_CUENTA.privacidad : "")
+  }
+  // Los datos para llenar el formulario: los de la cuenta, si entró; si no, los que pidió recordar en
+  // este equipo. El staff escribe los de quien compra, así que empieza en blanco.
+  function datosDelCliente() {
+    var u = NUBE.usuario, d = datosGuardados() || {}
+    if (!u) return d
+    if (u.rol !== "cliente") return {}
+    return { cliente: { nombre: u.nombre, celular: u.celular, correo: u.correo }, entrega: u.entrega.metodo ? u.entrega : d.entrega || {} }
+  }
+  function notaDeCuenta() {
+    var u = NUBE.usuario
+    if (!NUBE.activa) return ""
+    return '<p class="ac-co-cuenta">' + (!u
+      ? '¿Tienes cuenta? <button type="button" class="ac-linkbtn" data-cuenta-abrir="entrar">Entra</button> y sigue tu pedido desde ahí.'
+      : u.rol === "cliente" ? "Entraste como <b>" + esc(u.correo) + "</b>: este pedido queda en tu cuenta."
+      : "Estás con tu cuenta de staff: escribe los datos de quien compra y el pedido queda a su nombre.") + "</p>"
+  }
+  function recordarHTML(d) {
+    var u = NUBE.usuario
+    if (u && u.rol !== "cliente") return ""
+    return '<label class="ac-co-recordar"><input type="checkbox" name="recordar"' + (!u && d.recordar === false ? "" : " checked") + "> " + (u ? "Guardar estos datos en mi cuenta" : "Recordar mis datos en este equipo") + "</label>"
   }
   function pintarCheckout() {
-    var d = datosGuardados() || {}, cl = d.cliente || {}, en = d.entrega || {}
+    var d = datosDelCliente(), cl = d.cliente || {}, en = d.entrega || {}
     var metodo = en.metodo === "personal" && hayPersonal ? "personal" : "envio"
     checkoutCaja.innerHTML =
       '<button type="button" class="ac-icon ac-modal-close" data-cerrar-checkout aria-label="Cerrar">' + CERRAR + "</button>" +
       '<form class="ac-co" id="formCheckout" novalidate>' +
-      '<header class="ac-co-head"><span class="ac-label">Pedido ' + esc(numeroPedido()) + '</span><h2 id="checkoutTitulo">Finaliza tu pedido</h2>' +
-      '<p class="ac-lede">Dinos quién eres y cómo te lo entregamos. Te respondemos ' + (CFG.whatsapp ? "por WhatsApp" : "por mensaje") +
-      " para confirmar disponibilidad, pago y entrega: todavía no pagas nada.</p></header>" +
+      '<header class="ac-co-head"><span class="ac-label">Pedido ' + esc(numeroPedido() || "nuevo") + '</span><h2 id="checkoutTitulo">Finaliza tu pedido</h2>' +
+      '<p class="ac-lede">Dinos quién eres y cómo te lo entregamos. ' + (NUBE.activa ? "Te escribimos " : "Te respondemos ") + (CFG.whatsapp ? "por WhatsApp" : "por mensaje") +
+      " para confirmar " + (NUBE.activa ? "" : "disponibilidad, ") + "pago y entrega: todavía no pagas nada.</p>" + notaDeCuenta() + "</header>" +
       '<div class="ac-co-grid"><div class="ac-co-main">' +
       '<fieldset class="ac-co-set"><legend>Tus datos</legend>' +
       campo("nombre", "Nombre", cl.nombre, { req: true, auto: "name", max: 60 }) +
@@ -1653,15 +1696,16 @@
       campo("direccion", "Dirección", en.direccion, { auto: "street-address", max: 120 }) +
       campo("ciudad", "Ciudad", en.ciudad, { auto: "address-level2", max: 60 }) + "</div>" +
       campo("notas", "Notas", "", { area: true, max: 300, opcional: true, ph: "Barrio, torre y apartamento, horario…" }) +
-      '<label class="ac-co-recordar"><input type="checkbox" name="recordar"' + (d.recordar === false ? "" : " checked") + "> Recordar mis datos en este equipo</label>" +
-      "</fieldset></div>" +
+      recordarHTML(d) + "</fieldset></div>" +
       '<aside class="ac-co-side" aria-label="Resumen del pedido">' + resumenHTML(metodo) + "</aside>" +
       "</div></form>"
   }
 
   function rutaHTML(ped) {
     var whats = ped.canal === "whatsapp", persona = ped.entrega && ped.entrega.metodo === "personal"
-    var pasos = ["Pedido armado", whats ? "Lo envías por WhatsApp" : "Nos lo envías", "Confirmamos y pagas", persona ? "Entrega en persona" : "Envío a tu casa"]
+    var pasos = ped.registrado
+      ? ["Pedido recibido", "Confirmamos y pagas", persona ? "Lo dejamos listo" : "Lo despachamos", persona ? "Entrega en persona" : "Llega a tu casa"]
+      : ["Pedido armado", whats ? "Lo envías por WhatsApp" : "Nos lo envías", "Confirmamos y pagas", persona ? "Entrega en persona" : "Envío a tu casa"]
     return '<ol class="ac-ruta" aria-label="Cómo sigue tu pedido">' + pasos.map(function (t, k) {
       return "<li" + (k === 0 ? ' data-hecho="true"' : "") + (k === 1 ? ' aria-current="step"' : "") + '><span class="ac-ruta-nodo" aria-hidden="true">' + (k === 0 ? VISTO : k + 1) + "</span><span>" + esc(t) + "</span></li>"
     }).join("") + "</ol>"
@@ -1679,8 +1723,10 @@
     checkoutCaja.innerHTML =
       '<button type="button" class="ac-icon ac-modal-close" data-cerrar-checkout aria-label="Cerrar">' + CERRAR + "</button>" +
       '<div class="ac-co ac-co-recibo">' +
-      '<header class="ac-co-head"><span class="ac-label">Pedido ' + esc(ped.numero) + '</span><h2 id="checkoutTitulo" tabindex="-1">' + (whats ? "Tu pedido está listo" : "Tu pedido está copiado") + "</h2>" +
-      '<p class="ac-lede">' + (whats ? "Lo escribimos en WhatsApp: solo falta que lo envíes. Si no se abrió, usa el botón de abajo." : "Pégalo en el chat de la tienda y te respondemos para confirmar.") + "</p></header>" +
+      '<header class="ac-co-head"><span class="ac-label">Pedido ' + esc(ped.numero) + '</span><h2 id="checkoutTitulo" tabindex="-1">' + (ped.registrado ? "Recibimos tu pedido" : whats ? "Tu pedido está listo" : "Tu pedido está copiado") + "</h2>" +
+      '<p class="ac-lede">' + (ped.registrado
+        ? "Apartamos tus cartas. " + (whats ? "Te abrimos WhatsApp con el resumen para coordinar el pago; si no se abrió, usa el botón de abajo." : "Te escribimos " + (cl.celular ? "al " + esc(cl.celular) : "por mensaje") + " para coordinar el pago y la entrega.")
+        : whats ? "Lo escribimos en WhatsApp: solo falta que lo envíes. Si no se abrió, usa el botón de abajo." : "Pégalo en el chat de la tienda y te respondemos para confirmar.") + "</p></header>" +
       rutaHTML(ped) +
       '<div class="ac-recibo-papel"><section class="ac-recibo" aria-label="Recibo del pedido">' +
       '<span class="ac-recibo-sello" aria-hidden="true">' + V.logo({ tam: 64 }) + "</span>" +
@@ -1697,6 +1743,9 @@
       '<div class="ac-recibo-pie">' + K.barras(ped.numero.replace("#", "CHC")) + "<span>" + esc(ped.numero) + "</span></div>" +
       "</section></div>" +
       '<div class="ac-co-acciones">' + (whats && CFG.whatsapp ? '<button type="button" class="ac-btn ac-btn-solid" data-reenviar>' + CHAT + "Abrir WhatsApp otra vez</button>" : "") +
+      (ped.registrado && NUBE.activa && !(NUBE.usuario && NUBE.usuario.rol !== "cliente")
+        ? '<button type="button" class="ac-btn ' + (whats ? "ac-btn-line" : "ac-btn-solid") + '" data-seguir-pedido>' + (ped.conCuenta ? "Ver mis pedidos" : "Crear cuenta para seguirlo") + "</button>"
+        : "") +
       '<button type="button" class="ac-btn ac-btn-line" data-copiar-recibo>Copiar pedido</button>' +
       '<button type="button" class="ac-btn ac-btn-line" data-cerrar-checkout>Seguir comprando</button></div>' +
       "</div>"
@@ -1738,15 +1787,95 @@
       entrega: { metodo: metodo, direccion: metodo === "envio" ? val("direccion") : "", ciudad: metodo === "envio" ? val("ciudad") : "", costo: costoEntrega(metodo, r.t) },
       notas: val("notas"),
     }
-    var ped = borrador(datos)
+    var ped = borrador(datos), recordar = !!(f.elements.recordar && f.elements.recordar.checked)
+    if (NUBE.activa) registrarPedido(f, ped, recordar)
+    else enviarPorMensaje(ped, recordar)
+  }
+
+  // Sin servidor: el pedido sale escrito y la persona lo manda
+  function enviarPorMensaje(ped, recordar) {
     ped.canal = CFG.whatsapp ? "whatsapp" : "copiado"
-    var txt = textoPedido(ped)
-    if (CFG.whatsapp) abrirWhatsApp(txt)
-    else copiar(txt)
-    var recordar = f.elements.recordar && f.elements.recordar.checked
+    if (!ped.numero) ped.numero = "#" + String(1000 + (V.hashStr(JSON.stringify(ped.lineas)) % 9000))
+    if (CFG.whatsapp) abrirWhatsApp(textoPedido(ped))
+    else copiar(textoPedido(ped))
+    cerrarPedido(ped, recordar)
+  }
+
+  // Con servidor: el pedido queda en la tienda con su número y las copias apartadas. El intento
+  // identifica este envío: si la respuesta se pierde en el camino y se repite, no se duplica.
+  var intento = { de: "", id: "" }
+  function nuevoId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID()
+    var b = crypto.getRandomValues(new Uint8Array(16)), s = ""
+    b[6] = (b[6] & 15) | 64
+    b[8] = (b[8] & 63) | 128
+    for (var i = 0; i < 16; i++) s += (i === 4 || i === 6 || i === 8 || i === 10 ? "-" : "") + (b[i] + 256).toString(16).slice(1)
+    return s
+  }
+  function registrarPedido(f, ped, recordar) {
+    var msg = $("#checkoutMsg", f), boton = $("[type=submit]", f), texto = boton.innerHTML, u = NUBE.usuario
+    var envio = {
+      lineas: ped.lineas.map(function (l) { return { k: l.k, n: l.n } }), subtotal: ped.subtotal, notas: ped.notas, canal: CFG.whatsapp ? "whatsapp" : "",
+      cliente: ped.cliente, entrega: { metodo: ped.entrega.metodo, direccion: ped.entrega.direccion, ciudad: ped.entrega.ciudad },
+    }
+    var de = JSON.stringify(envio)
+    if (intento.de !== de) intento = { de: de, id: nuevoId() }
+    envio.intento = intento.id
+    boton.disabled = true
+    boton.innerHTML = '<span class="ac-spin" aria-hidden="true"></span>Enviando…'
+    delete msg.dataset.s
+    msg.textContent = ""
+    NUBE.pedir("POST", "pedidos", envio).then(
+      function (r) {
+        ped.registrado = true
+        ped.id = r.id
+        ped.numero = "#" + r.numero
+        ped.conCuenta = r.conCuenta
+        ped.entrega.costo = r.costoEnvio
+        ped.canal = CFG.whatsapp ? "whatsapp" : ""
+        ped.lineas.forEach(function (l) { P[porClave[l.k]].q = Math.max(0, P[porClave[l.k]].q - l.n) })
+        if (CFG.whatsapp) abrirWhatsApp(textoPedido(ped))
+        if (u && u.rol === "cliente" && recordar && window.AC_CUENTA) window.AC_CUENTA.guardarDatos(ped.cliente, ped.entrega)
+        cerrarPedido(ped, recordar && !u)
+      },
+      function (e) {
+        boton.disabled = false
+        boton.innerHTML = texto
+        if (e.codigo === "copias") ponerCopias(e.datos.faltan || [])
+        if (e.codigo === "precios") {
+          e.datos.precios.forEach(function (x) { P[porClave[x.k]].$ = x.precio })
+          pintarCarrito()
+        }
+        if (e.codigo === "copias" || e.codigo === "precios") {
+          if (!resumenCarrito().n) {
+            cerrarCheckout()
+            return aviso(e.message)
+          }
+          $(".ac-co-side", checkoutCaja).innerHTML = resumenHTML(ped.entrega.metodo)
+          msg = $("#checkoutMsg", checkoutCaja)
+        }
+        var campoMal = e.datos.campo && f.elements[e.datos.campo]
+        if (campoMal) {
+          campoMal.setAttribute("aria-invalid", "true")
+          $("#co-" + e.datos.campo + "-error", f).textContent = e.message
+          return campoMal.focus()
+        }
+        msg.dataset.s = "error"
+        msg.textContent = e.message
+        // si la tienda no responde, el pedido todavía puede salir por mensaje
+        if (!e.estado || e.estado >= 500) {
+          msg.insertAdjacentHTML("beforeend", ' <button type="button" class="ac-linkbtn" data-por-mensaje>' + (CFG.whatsapp ? "Enviarlo por WhatsApp" : "Copiarlo para enviarlo") + "</button>")
+          $("[data-por-mensaje]", msg).addEventListener("click", function () { enviarPorMensaje(ped, recordar && !u) })
+        }
+      },
+    )
+  }
+
+  // El pedido ya salió: se guarda para volver a verlo, el carrito queda vacío y aparece el recibo
+  function cerrarPedido(ped, recordar) {
     // los datos personales se quedan solo en este equipo, y solo si el cliente lo pidió
-    almacen.guardar("ac-cliente", recordar
-      ? { cliente: datos.cliente, entrega: { metodo: metodo, direccion: datos.entrega.direccion, ciudad: datos.entrega.ciudad }, recordar: true }
+    if (!NUBE.usuario) almacen.guardar("ac-cliente", recordar
+      ? { cliente: ped.cliente, entrega: { metodo: ped.entrega.metodo, direccion: ped.entrega.direccion, ciudad: ped.entrega.ciudad }, recordar: true }
       : { recordar: false })
     var guardado = JSON.parse(JSON.stringify(ped))
     if (!recordar) {
@@ -1760,7 +1889,7 @@
     marcarPaso(3)
     var aviso3 = $("#pedMsg")
     aviso3.dataset.s = "ok"
-    aviso3.textContent = (CFG.whatsapp ? "Abrimos WhatsApp con tu pedido " : "Copiamos tu pedido ") + ped.numero + ". ¡Gracias!"
+    aviso3.textContent = (ped.registrado ? "Recibimos tu pedido " : CFG.whatsapp ? "Abrimos WhatsApp con tu pedido " : "Copiamos tu pedido ") + ped.numero + ". ¡Gracias!"
     tarjetaEl.classList.remove("ac-printed")
     void tarjetaEl.offsetWidth
     tarjetaEl.classList.add("ac-printed")
@@ -1771,7 +1900,7 @@
   }
   checkoutCaja.addEventListener("submit", function (e) {
     e.preventDefault()
-    enviarCheckout(e.target)
+    if (!$("[type=submit]", e.target).disabled) enviarCheckout(e.target)
   })
   function limpiarError(el) {
     if (!el) return
@@ -1810,6 +1939,7 @@
       return
     }
     if (e.target.closest("[data-reenviar]") && reciboActual) return abrirWhatsApp(textoPedido(reciboActual))
+    if (e.target.closest("[data-seguir-pedido]") && reciboActual && window.AC_CUENTA) return window.AC_CUENTA.seguir(reciboActual)
     if (e.target.closest("[data-copiar-recibo]") && reciboActual) copiar(textoPedido(reciboActual))
   })
   checkout.addEventListener("click", function (e) {
@@ -1824,9 +1954,9 @@
     $("#tarjetaNombre").textContent = nom || "Tu nombre"
     $("#tarjetaDetalle").textContent = cartasTxt(r.n)
     $("#tarjetaTotal").textContent = formato(r.t)
-    $("#tarjetaNumero").textContent = "Pedido " + numeroPedido()
-    $("#pedidoMeta").textContent = "Pedido " + numeroPedido()
-    $("#tarjetaFondo").style.background = V.cieloCss(V.hashStr(nom + numeroPedido()) || 102, { estrellas: 46, libre: [3, 5, 58, 35] })
+    $("#tarjetaNumero").textContent = "Pedido " + (numeroPedido() || "nuevo")
+    $("#pedidoMeta").textContent = "Pedido " + (numeroPedido() || "nuevo")
+    $("#tarjetaFondo").style.background = V.cieloCss(V.hashStr(nom + Object.keys(carrito).join()) || 102, { estrellas: 46, libre: [3, 5, 58, 35] })
     $("#pedidoCanal").textContent = CFG.whatsapp ? "Pago y entrega por WhatsApp" : "Pago y entrega por mensaje"
   }
   if (!V.reducido) {
@@ -1861,7 +1991,11 @@
     el.dataset.on = "true"
     clearTimeout(avisoT)
     // con una acción (por ejemplo «Deshacer») el aviso espera más, para alcanzar a tocarla
-    avisoT = setTimeout(function () { el.dataset.on = "false" }, accion ? 6000 : 3600)
+    avisoT = setTimeout(callarAviso, accion ? 6000 : 3600)
+  }
+  // al abrir una ventana el aviso anterior se va, para no taparle los botones de abajo
+  function callarAviso() {
+    $("#aviso").dataset.on = "false"
   }
 
   /* ============================================================ ficha */
@@ -1978,7 +2112,7 @@
       (pt ? '<span class="ac-pt">' + esc(pt) + "</span>" : "") +
       '<div class="ac-specs">' +
       "<div><span>Estado</span><b>" + esc(M.condiciones[p.cd] || p.cd) + " (" + esc(p.cd) + ")</b></div>" +
-      '<div><span>Disponibilidad</span><b data-ok="' + (libres > 0) + '">' + (libres > 0 ? cantidadTxt(libres) + (en ? " más" : "") + " en el codex" : "Todas en tu pedido") + (en ? " · " + en + " en tu pedido" : "") + "</b></div>" +
+      '<div><span>Disponibilidad</span><b data-ok="' + (libres > 0) + '">' + (libres > 0 ? cantidadTxt(libres) + (en ? " más" : "") + " en el codex" : p.q ? "Todas en tu pedido" : "Agotada") + (en ? " · " + en + " en tu pedido" : "") + "</b></div>" +
       (c.a ? "<div><span>Ilustración</span><b>" + esc(c.a) + "</b></div>" : "") +
       "</div>" +
       '<dl class="ac-facts">' +
@@ -2025,8 +2159,8 @@
         ? K.cantidad({ id: "ficha", valor: cantFicha, min: 1, max: libres, item: n, tope: en ? "Ya tienes " + en + " en tu pedido; " + (libres === 1 ? "queda 1" : "quedan " + libres) : "" })
         : "") +
       '<button type="button" class="ac-btn ac-btn-solid" data-agregar-ficha' + (libres <= 0 ? " disabled" : "") + ">" +
-      (libres <= 0 ? (p.q === 1 ? "Ya está en tu pedido" : "Todas están en tu pedido") : BOLSA + "Agregar al pedido") + "</button></div>" +
-      (libres <= 0 ? '<p class="ac-buy-nota">Tienes todas las copias de esta versión en tu pedido. <button type="button" class="ac-linkbtn" data-ver-pedido>Ver pedido</button></p>' : "") +
+      (libres <= 0 ? (!p.q ? "Agotada" : p.q === 1 ? "Ya está en tu pedido" : "Todas están en tu pedido") : BOLSA + "Agregar al pedido") + "</button></div>" +
+      (libres <= 0 && p.q ? '<p class="ac-buy-nota">Tienes todas las copias de esta versión en tu pedido. <button type="button" class="ac-linkbtn" data-ver-pedido>Ver pedido</button></p>' : "") +
       "</div>"
     )
   }
@@ -2342,6 +2476,40 @@
   /* ========================================================== arranque */
 
   pintarCarrito()
+  if (agotadas.length) {
+    // se vendieron desde la última visita
+    var idos = C.filter(function (c) { return agotadas.some(function (k) { return k.indexOf(c.id) === 0 }) }).map(function (c) { return "«" + c.n + "»" })
+    guardarCarrito()
+    if (idos.length) aviso("Ya no quedan copias de " + idos.slice(0, 2).join(" y ") + (idos.length > 2 ? " y " + (idos.length - 2) + " más" : "") + ": " + (idos.length > 1 ? "las" : "la") + " quitamos de tu pedido.")
+  }
+  // el servidor respondió cuando la tienda ya estaba abierta con el inventario publicado
+  window.addEventListener("ac-novedades", function () {
+    pintarCarrito()
+    if (NUBE.hayCambios(D)) aviso("Hay cambios en el inventario.", "Actualizar", function () { location.reload() })
+  })
+
+  // lo que usa la cuenta de clientes (cuenta.js)
+  window.AC_TIENDA = {
+    nombre: TIENDA, abrirModal: abrirModal, cerrarModal: cerrarModal, abrirCheckout: abrirCheckout, abrirCarrito: abrirCarrito, checkoutAbierto: function () { return !checkout.hidden },
+    aviso: aviso, formato: formato, campo: campo, imagen: imagen, cartasTxt: cartasTxt, abrirWhatsApp: abrirWhatsApp, iconos: { cerrar: CERRAR, visto: VISTO, chat: CHAT },
+    repintarCheckout: function () { if (!checkout.hidden && $("#formCheckout")) pintarCheckout() },
+    // las copias de un pedido cancelado vuelven al catálogo que se está viendo
+    devolverCopias: function (lineas) {
+      lineas.forEach(function (l) { if (porClave[l.k] !== undefined) P[porClave[l.k]].q += l.n })
+      refrescarBotones()
+    },
+    // vuelve a pedir lo mismo de un pedido viejo; devuelve cuántas copias se pudieron agregar
+    agregarLineas: function (lineas) {
+      var van = 0
+      lineas.forEach(function (l) {
+        var i = porClave[l.k], n = i === undefined ? 0 : Math.min(l.n, libresDe(i))
+        if (n) carrito[l.k] = (carrito[l.k] || 0) + n
+        van += n
+      })
+      if (van) guardarCarrito()
+      return van
+    },
+  }
   if (vistaCarta) abrirVistaCarta()
   else {
     sincronizarPanel()
@@ -2362,4 +2530,5 @@
     })
   }
   V.revelar()
+  } // arrancar
 })()

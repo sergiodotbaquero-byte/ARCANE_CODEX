@@ -9,8 +9,12 @@
 //
 // Desde la carpeta del proyecto solo entrega lo que se publica (ver publico.mjs): los CSV del
 // inventario y la caché nunca salen, ni siquiera en tu red.
+//
+// También atiende /api/ (cuentas, pedidos y panel de staff) con el mismo código que usa Netlify, en
+// trastienda/. Los datos quedan en datos/tienda.db; otra ubicación: variable BD_ARCHIVO.
 
 import http from "node:http"
+import { randomBytes } from "node:crypto"
 import { createReadStream, existsSync, statSync } from "node:fs"
 import { networkInterfaces } from "node:os"
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path"
@@ -62,8 +66,53 @@ if (!existsSync(join(carpeta, "index.html"))) {
 }
 const soloPublico = carpeta === RAIZ
 
+// ------------------------------------------------------------------ /api/
+// para crear la primera cuenta desde otro equipo hace falta un código: si nadie lo definió, se inventa
+// uno y sale en esta ventana cuando alguien abre el panel por primera vez
+const codigo = process.env.CODIGO_INSTALACION ? "" : randomBytes(9).toString("hex")
+if (codigo) process.env.CODIGO_INSTALACION = codigo
+let codigoDicho = false
+let api = null
+async function atenderApi(pedido, respuesta) {
+  const decir = (codigo, mensaje) => {
+    respuesta.writeHead(codigo, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" })
+    respuesta.end(JSON.stringify({ error: "servidor", mensaje }))
+  }
+  try {
+    process.env.BD_ARCHIVO ||= join(RAIZ, "datos", "tienda.db")
+    api ||= await import("../trastienda/api.mjs")
+    const partes = []
+    let largo = 0
+    for await (const parte of pedido) {
+      largo += parte.length
+      if (largo > 3 * 1024 * 1024) return decir(413, "Es demasiada información para un solo envío.")
+      partes.push(parte)
+    }
+    const anfitrion = pedido.headers.host || "localhost", ip = pedido.socket.remoteAddress || ""
+    const cuerpo = pedido.method === "GET" || pedido.method === "HEAD" ? undefined : Buffer.concat(partes)
+    const r = await api.manejar(new Request(new URL(pedido.url, "http://" + anfitrion), { method: pedido.method, headers: pedido.headers, body: cuerpo }), {
+      ip,
+      // npm run dev abierto en este mismo equipo, sin nadie en el medio: no pide código de instalación
+      deConfianza: soloPublico && /^(?:127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip) && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(anfitrion) && !pedido.headers["x-forwarded-for"],
+    })
+    const cabeceras = Object.fromEntries([...r.headers].filter(([k]) => k !== "set-cookie"))
+    const galletas = r.headers.getSetCookie(), texto = Buffer.from(await r.arrayBuffer())
+    respuesta.writeHead(r.status, galletas.length ? { ...cabeceras, "Set-Cookie": galletas } : cabeceras)
+    respuesta.end(texto)
+    if (codigo && !codigoDicho && /^\/api\/staff\/inicio\/?(?:\?|$)/.test(pedido.url) && JSON.parse(texto).pideCodigo) {
+      codigoDicho = true
+      console.log(`\nAlguien abrió el panel y todavía no hay cuentas. Código de instalación para crear la primera:\n\n  ${codigo}\n`)
+    }
+  } catch (e) {
+    console.error("[api]", e)
+    if (!respuesta.headersSent) decir(500, "Algo falló en el servidor local: " + e.message)
+    else respuesta.destroy()
+  }
+}
+
 // ------------------------------------------------------------- servidor
 const servidor = http.createServer((pedido, respuesta) => {
+  if (/^\/api(?:\/|$|\?)/.test(pedido.url)) return atenderApi(pedido, respuesta)
   const responder = (codigo, texto, extra = {}) => {
     respuesta.writeHead(codigo, { "Content-Type": "text/plain; charset=utf-8", ...extra })
     respuesta.end(pedido.method === "HEAD" ? undefined : texto)
@@ -79,7 +128,7 @@ const servidor = http.createServer((pedido, respuesta) => {
   if (ruta.endsWith("/")) ruta += "index.html"
   const archivo = resolve(carpeta, "." + ruta)
   const rel = relative(carpeta, archivo)
-  if (!rel || rel.startsWith("..") || isAbsolute(rel) || (soloPublico && !esPublico(rel))) return responder(404, "No encontrado")
+  if (!rel || rel.startsWith("..") || isAbsolute(rel) || (soloPublico && !esPublico(rel) && !esPublico(rel + "/index.html"))) return responder(404, "No encontrado")
 
   let info
   try {
@@ -87,6 +136,7 @@ const servidor = http.createServer((pedido, respuesta) => {
   } catch {
     return responder(404, "No encontrado")
   }
+  if (info.isDirectory() && existsSync(join(archivo, "index.html"))) return responder(301, "", { Location: encodeURI(ruta) + "/" })
   if (!info.isFile()) return responder(404, "No encontrado")
 
   // Igual que Netlify: el navegador guarda el archivo pero pregunta si cambió en cada visita

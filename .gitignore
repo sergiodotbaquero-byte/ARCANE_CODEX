@@ -15,3 +15,11 @@ Thumbs.db
 # Node: dependencias y build (Netlify arma dist/ en cada despliegue)
 node_modules/
 dist/
+
+# Base de datos local y llaves: cuentas de clientes, pedidos y accesos. Nunca se publican
+datos/
+*.db
+*.db-journal
+.env
+.env.*
+.netlify/

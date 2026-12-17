@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Panel · Codex Hobby Center</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0B1D3A">
+  <!-- el panel abre datos de otras personas: solo corre código propio y solo habla con la tienda y con Scryfall -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cards.scryfall.io https://svgs.scryfall.io; connect-src 'self' https://api.scryfall.com https://cards.scryfall.io; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/estilos.css">
+  <link rel="stylesheet" href="../assets/css/staff.css">
+  <link rel="icon" href="../assets/icons/sello.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="ac-root st-raiz" id="raiz" data-theme="dark">
+  <div id="app"><p class="st-cargando"><span class="ac-spin" aria-hidden="true"></span>Abriendo el panel…</p></div>
+  <div class="st-aviso ac-noche" id="aviso" popover="manual" role="status" aria-live="polite"></div>
+  <noscript><p class="st-cargando">El panel necesita JavaScript.</p></noscript>
+</div>
+<script src="../assets/js/pedir.js"></script>
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/precio.js"></script>
+<script src="../assets/js/mtg-es.js"></script>
+<script src="../assets/js/magia.js"></script>
+<script type="module" src="../assets/js/staff/panel.js"></script>
+</body>
+</html>

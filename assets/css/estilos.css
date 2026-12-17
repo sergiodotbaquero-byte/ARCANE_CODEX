@@ -625,8 +625,8 @@ html::-webkit-scrollbar-thumb:hover { background-color: #9A705C; background-imag
 .ac-foot { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: clamp(22px, 3.4cqi, 34px); padding-bottom: clamp(24px, 4cqi, 40px); text-align: center; }
 .ac-tagline { font-family: var(--ac-display); font-weight: 600; font-size: clamp(14px, 2cqi, 22px); letter-spacing: .14em; color: var(--ac-ink); white-space: pre-wrap; }
 .ac-foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; }
-.ac-foot-links a { font-family: var(--ac-body); font-weight: 600; font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--ac-soft); transition: color .2s; }
-.ac-foot-links a:hover { color: var(--ac-ink); }
+.ac-foot-links :is(a, button) { font-family: var(--ac-body); font-weight: 600; font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--ac-soft); transition: color .2s; }
+.ac-foot-links :is(a, button):hover { color: var(--ac-ink); }
 .ac-foot-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; color: var(--ac-muted); }
 .ac-toggle { display: inline-flex; align-items: center; gap: 8px; font-family: var(--ac-body); font-weight: 700; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--ac-ink); }
 .ac-legal { max-width: 72ch; color: var(--ac-muted); font-size: 11.5px; line-height: 1.6; }
@@ -912,6 +912,59 @@ html[data-vista="carta"] main > .ac-sec:not(.ac-carta) { display: none; }
 .ac-barras { width: 100%; max-width: 270px; height: 46px; fill: currentColor; }
 .ac-recibo-pie span { font-family: var(--ac-mono); font-size: 12px; letter-spacing: .32em; }
 .ac-co-acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ac-co-cuenta { font-size: 13.5px; color: var(--ac-soft); }
+.ac-co-cuenta .ac-linkbtn { padding: 0 2px; }
+
+/* ------------------------------------------------------ cuenta de clientes */
+.ac-cuenta-btn b { font-family: var(--ac-display); font-weight: 700; font-size: 16px; line-height: 1; color: var(--ac-ink); }
+.ac-enlace { text-decoration: underline; text-decoration-color: var(--ac-line-strong); text-underline-offset: 4px; }
+.ac-enlace:hover { text-decoration-color: currentColor; }
+#cuentaCaja[data-vista="entrar"] { width: min(500px, 100%); }
+.ac-cuenta-tabs { align-self: stretch; }
+.ac-cuenta-tabs button { flex: 1; text-align: center; }
+.ac-cuenta-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ac-cuenta-form .ac-msg { margin: 0; min-height: 0; }
+.ac-cuenta-form .ac-msg:empty { display: none; }
+.ac-cuenta-form > .ac-linkbtn { align-self: center; }
+.ac-clave { position: relative; display: block; }
+.ac-clave .ac-field { padding-right: 84px; }
+.ac-clave .ac-linkbtn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+.ac-campo-nota { font-size: 12px; line-height: 1.45; color: var(--ac-muted); }
+.ac-campo .ac-cuenta-acepta { align-items: flex-start; font-weight: 500; font-size: 13.5px; letter-spacing: 0; text-transform: none; line-height: 1.5; }
+.ac-cuenta-acepta input { flex: none; margin-top: 1px; }
+.ac-cuenta-acepta input[aria-invalid="true"] { outline: 2px solid var(--ac-bad); outline-offset: 2px; }
+.ac-cuenta-datos { font-size: 12.5px; line-height: 1.55; color: var(--ac-muted); }
+.ac-cuenta-datos summary, .ac-cuenta-mas summary { width: max-content; cursor: pointer; font-weight: 600; color: var(--ac-soft); }
+.ac-cuenta-datos p { margin-top: 8px; }
+.ac-cuenta-arriba { display: flex; flex-wrap: wrap; gap: 10px; margin-top: -6px; }
+.ac-cuenta-grid { display: grid; gap: clamp(26px, 3.4vw, 40px); }
+@media (min-width: 860px) { .ac-cuenta-grid:has(#cuentaPedidos) { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); align-items: start; } }
+.ac-cuenta-h { padding-bottom: 10px; margin-bottom: 4px; border-bottom: 3px double var(--ac-line-strong); font-family: var(--ac-display); font-weight: 600; font-size: 18px; letter-spacing: .06em; }
+.ac-cuenta-lado { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ac-cuenta-lado .ac-select { display: flex; }
+.ac-cuenta-lado .ac-select select { height: 48px; font-size: 14px; }
+.ac-cuenta-mas { padding-top: 14px; border-top: 1px solid var(--ac-line); font-size: 13.5px; }
+.ac-cuenta-mas form { margin-top: 14px; }
+.ac-cuenta-vacio { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 34px 16px; text-align: center; color: var(--ac-soft); }
+.ac-cuenta-vacio .ac-chispa-ico { color: var(--ac-blue); }
+.ac-peds { display: flex; flex-direction: column; }
+.ac-ped { border-bottom: 1px solid var(--ac-line); }
+.ac-ped summary { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 4px 12px; padding: 14px 4px; cursor: pointer; list-style: none; }
+.ac-ped summary::-webkit-details-marker { display: none; }
+.ac-ped summary:hover { background: var(--ac-glow); }
+.ac-ped summary small { font-size: 12.5px; color: var(--ac-muted); }
+.ac-ped summary .ac-price { font-size: 16px; }
+.ac-ped-num { font-family: var(--ac-display); font-weight: 600; font-size: 17px; }
+.ac-ped-estado { display: inline-flex; justify-self: start; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 5px; corner-shape: bevel; box-shadow: inset 0 0 0 1px var(--ac-line-strong); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.ac-ped-estado::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); background: var(--ac-muted); }
+.ac-ped-estado[data-estado="pendiente"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--ac-ink); }
+.ac-ped-estado:is([data-estado="pagado"], [data-estado="preparando"], [data-estado="enviado"], [data-estado="listo"])::before { background: var(--ac-ink); }
+.ac-ped-estado[data-estado="entregado"]::before { background: var(--ac-ok); }
+.ac-ped-estado[data-estado="cancelado"]::before { background: var(--ac-bad); }
+.ac-ped-cuerpo { display: flex; flex-direction: column; gap: 16px; padding: 6px 4px 20px; }
+.ac-ped-nota { font-size: 13.5px; line-height: 1.5; color: var(--ac-soft); }
+.ac-ped-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+@media (max-width: 559px) { .ac-ped summary { grid-template-columns: auto 1fr auto; } .ac-ped summary small { grid-column: 1 / -1; grid-row: 2; } }
 
 .ac-spin { width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid currentColor; border-right-color: transparent; animation: ac-spin .8s linear infinite; }
 .ac-cargando { display: flex; align-items: center; gap: 10px; color: var(--ac-muted); padding: 40px 0; }

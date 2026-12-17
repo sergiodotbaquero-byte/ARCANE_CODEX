@@ -2,7 +2,8 @@
    Guarda una copia de la página para que abra sin conexión y se pueda instalar.
    Siempre pide primero a la red: con internet se ven el inventario, los precios y el código
    más recientes; la copia guardada solo se usa cuando no hay conexión.
-   Las imágenes de Scryfall y las fuentes de Google no pasan por aquí: las guarda el navegador. */
+   Las imágenes de Scryfall y las fuentes de Google no pasan por aquí: las guarda el navegador.
+   Del servidor (/api/) solo se guarda el catálogo, que es público; nada de cuentas, pedidos ni panel. */
 
 var VERSION = "dev" // npm run build escribe aquí una huella del contenido publicado
 var ARCHIVOS = null // npm run build escribe aquí la lista de archivos publicados
@@ -16,14 +17,18 @@ var BASICOS = [
   "./",
   "manifest.webmanifest",
   "assets/css/estilos.css",
+  "assets/js/pedir.js",
+  "assets/js/conexion.js",
   "assets/js/config.js",
   "assets/js/mtg-es.js",
   "data/inventario.js",
   "data/precios.js",
+  "assets/js/precio.js",
   "assets/js/busqueda.js",
   "assets/js/magia.js",
   "assets/js/compra.js",
   "assets/js/app.js",
+  "assets/js/cuenta.js",
   "assets/js/pwa.js",
   "assets/icons/sello.svg",
 ]
@@ -64,8 +69,9 @@ self.addEventListener("activate", function (evento) {
 })
 
 self.addEventListener("fetch", function (evento) {
-  var pedido = evento.request
-  if (pedido.method !== "GET" || new URL(pedido.url).origin !== self.location.origin) return
+  var pedido = evento.request, url = new URL(pedido.url)
+  if (pedido.method !== "GET" || url.origin !== self.location.origin) return
+  if (/^\/(?:api|staff|data\/huellas)(?:\/|$)/.test(url.pathname) && url.pathname !== "/api/catalogo") return
   evento.respondWith(
     fetch(pedido)
       .then(function (respuesta) {

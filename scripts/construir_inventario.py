@@ -12,6 +12,9 @@ Uso (desde la carpeta del proyecto):
     python scripts/construir_inventario.py --csv "otra/carpeta"   # CSV en otra carpeta
     python scripts/construir_inventario.py --refrescar            # ignora la caché
 
+Es el catálogo inicial. Desde que hay panel de staff, las cartas se suben ahí y quedan en la base de datos:
+para publicarlas se usa «npm run catalogo», y este script no corre si la base ya existe (salvo con --forzar).
+
 Solo usa la librería estándar de Python (3.8+). Los precios de compra de los CSV
 ("Purchase price") nunca se leen ni se publican: si Scryfall no tiene precio de
 mercado para una carta, la página aplica el mínimo por rareza de assets/js/config.js.
@@ -52,9 +55,10 @@ LEGAL = {"legal": "l", "not_legal": "n", "banned": "b", "restricted": "r"}
 RAREZA = {"common": "c", "uncommon": "u", "rare": "r", "mythic": "m", "special": "s", "bonus": "s"}
 CONDICION = {
     "mint": "NM", "near_mint": "NM", "nm": "NM", "m": "NM",
-    "excellent": "LP", "lightly_played": "LP", "light_played": "LP", "lp": "LP", "ex": "LP",
-    "good": "MP", "moderately_played": "MP", "played": "MP", "mp": "MP", "gd": "MP",
-    "heavily_played": "HP", "hp": "HP", "pl": "HP",
+    # ManaBox usa la escala europea: su «light_played» es más gastada que el «lightly played» de EE. UU.
+    "excellent": "LP", "lightly_played": "LP", "lp": "LP", "ex": "LP",
+    "good": "MP", "moderately_played": "MP", "light_played": "MP", "mp": "MP", "gd": "MP",
+    "heavily_played": "HP", "played": "HP", "hp": "HP", "pl": "HP",
     "poor": "DMG", "damaged": "DMG", "dmg": "DMG", "po": "DMG",
 }
 
@@ -444,7 +448,15 @@ def main():
     ap = argparse.ArgumentParser(description="Genera data/inventario.js desde los CSV + Scryfall")
     ap.add_argument("--csv", default=str(RAIZ), help="Carpeta con los CSV (por defecto, la del proyecto)")
     ap.add_argument("--refrescar", action="store_true", help="Ignora la caché de Scryfall")
+    ap.add_argument("--forzar", action="store_true", help="Reemplaza el catálogo aunque ya exista la base de datos")
     args = ap.parse_args()
+
+    if (RAIZ / "datos" / "tienda.db").exists() and not args.forzar:
+        log("El inventario ya se maneja desde el panel de staff (datos/tienda.db).")
+        log("Este script lo reemplazaría solo con los CSV de esta carpeta, sin lo que se subió por el panel.")
+        log("Para publicar lo que hay en la base:  npm run catalogo")
+        log("Si de verdad quieres rehacerlo desde los CSV:  python scripts/construir_inventario.py --forzar")
+        sys.exit(1)
 
     carpeta = Path(args.csv)
     archivos = sorted(carpeta.glob("*.csv"))

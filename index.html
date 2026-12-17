@@ -38,6 +38,7 @@
         </nav>
         <div class="ac-nav-end">
           <button type="button" class="ac-icon" data-tema aria-label="Cambiar tema"></button>
+          <button type="button" class="ac-icon ac-cuenta-btn" data-cuenta-abrir data-con-cuenta aria-label="Entrar a mi cuenta" title="Mi cuenta" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5"/></svg></button>
           <button type="button" class="ac-btn ac-btn-solid ac-cart-btn" data-abrir-carrito data-bolsa><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="ac-cart-txt">Carrito</span> <b class="ac-count" data-cuenta></b></button>
           <button type="button" class="ac-icon ac-menu-btn" id="btnMenu" aria-expanded="false" aria-controls="menuMovil" aria-label="Menú">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5h11M2.5 11h11"/></svg>
@@ -49,6 +50,7 @@
         <a class="ac-link" href="#destacadas" data-ir="destacadas">Destacadas</a>
         <a class="ac-link" href="#ediciones" data-ir="ediciones">Ediciones</a>
         <a class="ac-link" href="#comprar" data-ir="comprar">Cómo comprar</a>
+        <button type="button" class="ac-link" data-cuenta-abrir data-con-cuenta hidden>Mi cuenta</button>
         <button type="button" class="ac-link" data-instalar hidden>Instalar app</button>
         <div class="ac-mobile-row">
           <button type="button" class="ac-icon" data-tema aria-label="Cambiar tema"></button>
@@ -224,7 +226,7 @@
           <div class="ac-join">
             <div>
               <h2 class="ac-h2" style="margin-top:clamp(18px,3cqi,30px)">Tres pasos y la carta es tuya.</h2>
-              <p class="ac-lede" style="margin:16px 0 22px">No necesitas cuenta. Arma el pedido aquí, envíanoslo y coordinamos el pago y la entrega por mensaje.</p>
+              <p class="ac-lede" style="margin:16px 0 22px">No necesitas cuenta. Arma el pedido aquí, envíanoslo y coordinamos el pago y la entrega por mensaje.<span data-con-cuenta hidden> Si <button type="button" class="ac-enlace" data-cuenta-abrir="crear">creas una</button>, además sigues cada pedido hasta que te llega.</span></p>
               <ol class="ac-tiers" id="pasos">
                 <li class="ac-tier" data-paso="1"><span class="ac-tier-num">I</span><span class="ac-tier-name">Busca</span><p>Escribe el nombre en español o en inglés. Si te equivocas en una letra, igual la encontramos.</p></li>
                 <li class="ac-tier" data-paso="2"><span class="ac-tier-num">II</span><span class="ac-tier-name">Arma tu pedido</span><p>En la ficha eliges acabado, estado e idioma; con la bolsa la agregas. Siempre ves cuántas copias quedan.</p></li>
@@ -276,6 +278,7 @@
           <a href="#destacadas" data-ir="destacadas">Destacadas</a>
           <a href="#ediciones" data-ir="ediciones">Ediciones</a>
           <a href="#comprar" data-ir="comprar">Cómo comprar</a>
+          <button type="button" data-cuenta-abrir data-con-cuenta hidden>Mi cuenta</button>
         </nav>
         <div class="ac-foot-end">
           <button type="button" class="ac-icon" data-tema aria-label="Cambiar tema"></button>
@@ -320,17 +323,25 @@
     <div class="ac-modal-card ac-co-card" id="checkoutCaja"></div>
   </div>
 
+  <div class="ac-modal" id="cuenta" role="dialog" aria-modal="true" aria-labelledby="cuentaTitulo" hidden>
+    <div class="ac-modal-card ac-co-card" id="cuentaCaja"></div>
+  </div>
+
   <div class="ac-aviso ac-noche" id="aviso" role="status" aria-live="polite"><span id="avisoTexto"></span></div>
 </div>
 
+<script src="assets/js/pedir.js"></script>
+<script src="assets/js/conexion.js"></script>
 <script src="assets/js/config.js"></script>
 <script src="assets/js/mtg-es.js"></script>
 <script src="data/inventario.js"></script>
 <script src="data/precios.js"></script>
+<script src="assets/js/precio.js"></script>
 <script src="assets/js/busqueda.js"></script>
 <script src="assets/js/magia.js"></script>
 <script src="assets/js/compra.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/cuenta.js"></script>
 <script src="assets/js/pwa.js"></script>
 </body>
 </html>

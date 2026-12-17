@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // Codex Hobby Center — arma la versión publicable en dist/ (npm run build). Es lo que corre Netlify.
 //
-// Copia la página tal cual (index.html, assets/, data/*.js, manifiesto y service worker), sin
-// los CSV, la caché ni los scripts. Después revisa que exista todo lo que enlazan index.html y
-// el manifiesto, y le pone al service worker una versión y la lista de archivos para usar sin
+// Copia la página tal cual (index.html, el panel de staff/, assets/, data/*.js, manifiesto y service
+// worker), sin los CSV, la caché ni los scripts. Después revisa que exista todo lo que enlazan las
+// páginas y el manifiesto, y le pone al service worker una versión y la lista de archivos para usar sin
 // conexión. No transforma ni minifica nada: la página publicada es la misma que abres en local.
 
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, posix } from "node:path"
 import { fileURLToPath } from "node:url"
-import { listarPublicos } from "./publico.mjs"
+import { esPanel, listarPublicos } from "./publico.mjs"
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..")
 const SALIDA = join(RAIZ, "dist")
@@ -26,7 +26,7 @@ if (!archivos.includes("index.html")) fallar("Falta index.html en la carpeta del
 if (!archivos.includes("data/inventario.js")) {
   fallar("Falta data/inventario.js. Genéralo con «npm run inventario» y súbelo al repositorio.")
 }
-const privados = archivos.filter((a) => /\.(?:csv|tsv|xlsx?|py)$/i.test(a))
+const privados = archivos.filter((a) => /\.(?:csv|tsv|xlsx?|py|db|env)$/i.test(a))
 if (privados.length) fallar(`Estos archivos no deben publicarse; sácalos de assets/:\n  ${privados.join("\n  ")}`)
 
 // ------------------------------------------------------------------ copiar
@@ -44,13 +44,18 @@ for (const rel of archivos) {
 
 // ------------------------------------------------- revisar enlaces locales
 const faltan = new Set()
-const revisar = (url) => {
+const revisar = (url, desde = "index.html") => {
   if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url)) return // https:, data:, mailto:, #ancla
-  const ruta = decodeURI(url.split(/[?#]/)[0]).replace(/^\.?\//, "")
-  if (ruta && !existsSync(join(SALIDA, ruta))) faltan.add(ruta)
+  const ruta = posix.join(url.startsWith("/") ? "" : posix.dirname(desde), decodeURI(url.split(/[?#]/)[0])).replace(/^\/+|^\.\/?/, "")
+  if (ruta && !existsSync(join(SALIDA, ruta))) faltan.add(`${ruta} (en ${desde})`)
 }
-const html = readFileSync(join(SALIDA, "index.html"), "utf8")
-for (const [, url] of html.matchAll(/\s(?:src|href)="([^"]+)"/g)) revisar(url)
+for (const pagina of archivos.filter((a) => a.endsWith(".html"))) {
+  for (const [, url] of readFileSync(join(SALIDA, pagina), "utf8").matchAll(/\s(?:src|href)="([^"]+)"/g)) revisar(url, pagina)
+}
+// los módulos del panel se llaman entre sí
+for (const modulo of archivos.filter((a) => a.startsWith("assets/js/staff/"))) {
+  for (const [, url] of readFileSync(join(SALIDA, modulo), "utf8").matchAll(/(?:\bfrom|\bimport|new URL\()\s*\(?"(\.[^"]+)"/g)) revisar(url, modulo)
+}
 
 if (archivos.includes("manifest.webmanifest")) {
   let manifiesto
@@ -62,14 +67,14 @@ if (archivos.includes("manifest.webmanifest")) {
   const iconos = [...(manifiesto.icons || []), ...(manifiesto.shortcuts || []).flatMap((s) => s.icons || [])]
   for (const icono of iconos) revisar(icono.src)
 }
-if (faltan.size) fallar(`index.html o el manifiesto enlazan archivos que no existen:\n  ${[...faltan].join("\n  ")}`)
+if (faltan.size) fallar(`Las páginas o el manifiesto enlazan archivos que no existen:\n  ${[...faltan].join("\n  ")}`)
 
 // ------------------------------------------------------- service worker
 const version = huella.digest("hex").slice(0, 12)
 if (archivos.includes("sw.js")) {
   const rutaSw = join(SALIDA, "sw.js")
   // "./" es index.html: así la copia sin conexión responde en la dirección de la tienda
-  const lista = ["./", ...archivos.filter((a) => a !== "index.html" && a !== "sw.js")]
+  const lista = ["./", ...archivos.filter((a) => a !== "index.html" && a !== "sw.js" && !esPanel(a))]
   const sw = readFileSync(rutaSw, "utf8")
     .replace(/^var VERSION = "[^"]*"/m, `var VERSION = "${version}"`)
     .replace(/^var ARCHIVOS = null/m, `var ARCHIVOS = ${JSON.stringify(lista)}`)

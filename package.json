@@ -2,17 +2,22 @@
   "name": "codex-hobby-center",
   "version": "1.0.0",
   "private": true,
-  "description": "Tienda de cartas sueltas de Magic: The Gathering con buscador en español. Página estática instalable (PWA).",
+  "description": "Tienda de cartas sueltas de Magic: The Gathering con buscador en español, cuentas, pedidos y panel de staff. Instalable (PWA).",
   "scripts": {
     "dev": "node scripts/servidor.mjs",
+    "demo": "node scripts/demo.mjs",
     "build": "node scripts/build.mjs",
+    "test": "node --test \"pruebas/**/*.test.mjs\"",
     "preview": "node scripts/build.mjs && node scripts/servidor.mjs dist",
     "start": "node scripts/servidor.mjs dist --red",
+    "clave": "node scripts/clave.mjs",
     "iconos": "node scripts/iconos.mjs",
+    "catalogo": "node scripts/catalogo.mjs",
+    "huellas": "python scripts/huellas.py",
     "inventario": "python scripts/construir_inventario.py",
     "precios": "node scripts/actualizar_precios.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
   }
 }
