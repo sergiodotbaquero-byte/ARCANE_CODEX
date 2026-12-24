@@ -17,18 +17,20 @@ var BASICOS = [
   "./",
   "manifest.webmanifest",
   "assets/css/estilos.css",
+  "assets/js/config.js",
+  "assets/js/magia.js",
+  "assets/js/inicio.js",
   "assets/js/pedir.js",
   "assets/js/conexion.js",
-  "assets/js/config.js",
+  "assets/js/cuenta.js",
   "assets/js/mtg-es.js",
-  "data/inventario.js",
-  "data/precios.js",
   "assets/js/precio.js",
   "assets/js/busqueda.js",
-  "assets/js/magia.js",
   "assets/js/compra.js",
+  "data/inventario.js",
+  "data/precios.js",
+  "data/textos.js",
   "assets/js/app.js",
-  "assets/js/cuenta.js",
   "assets/js/pwa.js",
   "assets/icons/sello.svg",
 ]
@@ -63,21 +65,66 @@ self.addEventListener("activate", function (evento) {
         )
       })
       .then(function () {
+        // la página se pide a la red mientras este archivo despierta, en vez de esperarlo
+        var previa = self.registration.navigationPreload
+        return previa && previa.enable().catch(function () {})
+      })
+      .then(function () {
         return self.clients.claim()
       }),
   )
 })
 
+// Los archivos de esta versión que la instalación alcanzó a guardar: no se vuelven a escribir en cada visita
+// (son varios megas). Sin build no hay lista fija, así que se guarda siempre lo último.
+var fijos = null
+function yaGuardados() {
+  if (!fijos)
+    fijos = !ARCHIVOS
+      ? Promise.resolve(new Set())
+      : caches
+          .open(CACHE)
+          .then(function (cache) {
+            return cache.keys()
+          })
+          .then(function (pedidos) {
+            var lista = new Set(
+              ARCHIVOS.map(function (a) {
+                return new URL(a, self.registration.scope).href
+              }),
+            )
+            return new Set(
+              pedidos
+                .map(function (p) {
+                  return p.url
+                })
+                .filter(function (u) {
+                  return lista.has(u)
+                }),
+            )
+          })
+          .catch(function () {
+            return new Set()
+          })
+  return fijos
+}
+
 self.addEventListener("fetch", function (evento) {
   var pedido = evento.request, url = new URL(pedido.url)
   if (pedido.method !== "GET" || url.origin !== self.location.origin) return
   if (/^\/(?:api|staff|data\/huellas)(?:\/|$)/.test(url.pathname) && url.pathname !== "/api/catalogo") return
+  // la página es la misma con ?carta=… o ?q=…: se guarda una sola vez
+  var clave = pedido.mode === "navigate" ? pedido.url.replace(/[?#].*$/, "") : pedido.url
   evento.respondWith(
-    fetch(pedido)
-      .then(function (respuesta) {
-        if (respuesta.ok && respuesta.status === 200 && respuesta.type === "basic" && !respuesta.redirected) {
-          // la página es la misma con ?carta=… o ?q=…: se guarda una sola vez
-          var clave = pedido.mode === "navigate" ? pedido.url.replace(/[?#].*$/, "") : pedido
+    Promise.all([
+      Promise.resolve(evento.preloadResponse).then(function (previa) {
+        return previa || fetch(pedido)
+      }),
+      yaGuardados(),
+    ])
+      .then(function (r) {
+        var respuesta = r[0]
+        if (respuesta.ok && respuesta.status === 200 && respuesta.type === "basic" && !respuesta.redirected && !r[1].has(clave)) {
           var copia = respuesta.clone()
           evento.waitUntil(
             caches

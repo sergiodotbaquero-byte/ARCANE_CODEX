@@ -3,7 +3,7 @@
 import { after, describe, test } from "node:test"
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -13,11 +13,11 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
 describe("qué se publica", () => {
   test("la página, el panel y los datos del catálogo", () => {
-    for (const f of ["index.html", "sw.js", "manifest.webmanifest", "staff/index.html", "assets/js/app.js", "assets/js/staff/panel.js", "data/inventario.js", "data/precios.js", "data/huellas/001.bin", "data/huellas/modelo.bin", "data/huellas/indice.json"]) assert.ok(esPublico(f), f)
+    for (const f of ["index.html", "sw.js", "manifest.webmanifest", "staff/index.html", "assets/js/app.js", "assets/js/staff/panel.js", "data/inventario.js", "data/textos.js", "data/precios.js", "data/huellas/001.bin", "data/huellas/modelo.bin", "data/huellas/indice.json"]) assert.ok(esPublico(f), f)
   })
   test("nada privado: CSV, bases de datos, caché, servidor ni claves", () => {
     for (const f of [
-      "inventario/caja.csv", "data/caja.csv", "data/cache/cartas.json", "data/huellas/notas.txt", "data/huellas/../../.env", "datos/tienda.db", "datos/demo.db", "trastienda/api.mjs", "netlify/functions/api.mjs",
+      "inventario/caja.csv", "data/caja.csv", "data/cache/cartas.json", "data/servidor/oraculos.json", "data/huellas/notas.txt", "data/huellas/../../.env", "datos/tienda.db", "datos/demo.db", "trastienda/api.mjs", "netlify/functions/api.mjs",
       "scripts/servidor.mjs", "pruebas/api.test.mjs", ".env", ".env.local", ".git/config", "assets/.oculto", "assets/../datos/tienda.db", "staff/otro.html", "package.json", "README.md", "data\\cache\\x.json",
     ]) assert.equal(esPublico(f), false, f)
     const lista = listarPublicos(RAIZ)
@@ -25,7 +25,7 @@ describe("qué se publica", () => {
     assert.deepEqual(lista.filter((f) => /\.(csv|tsv|xlsx?|db|env|py|mjs|md)$|^(datos|trastienda|netlify|scripts|pruebas|inventario)\//i.test(f)), [])
   })
   test("el catálogo no trae precios de compra", () => {
-    for (const f of ["data/inventario.js", "data/precios.js"]) assert.doesNotMatch(readFileSync(join(RAIZ, f), "utf8"), /purchase|"compra/i)
+    for (const f of ["data/inventario.js", "data/textos.js", "data/precios.js", "data/servidor/oraculos.json"]) assert.doesNotMatch(readFileSync(join(RAIZ, f), "utf8"), /purchase|"compra/i)
   })
 })
 
@@ -35,8 +35,8 @@ describe("npm run catalogo", () => {
 
   test("pasa la base a la página y avisa si un archivo ya está adentro", async () => {
     for (const d of ["trastienda", "assets/js"]) cpSync(join(RAIZ, d), join(copia, d), { recursive: true })
-    for (const d of ["scripts", "data", "datos"]) mkdirSync(join(copia, d))
-    for (const f of ["scripts/catalogo.mjs", "data/inventario.js", "data/precios.js"]) copyFileSync(join(RAIZ, f), join(copia, f))
+    for (const d of ["scripts", "data/servidor", "datos"]) mkdirSync(join(copia, d), { recursive: true })
+    for (const f of ["scripts/catalogo.mjs", "data/inventario.js", "data/textos.js", "data/precios.js", "data/servidor/oraculos.json"]) copyFileSync(join(RAIZ, f), join(copia, f))
     // estos módulos son los de la copia: miran el catálogo de la copia
     const de = (f) => import(pathToFileURL(join(copia, f)).href)
     const { abrirBD } = await de("trastienda/bd.mjs"), { prepararTablas } = await de("trastienda/esquema.mjs"), { cargarPublicado, leerPublicado } = await de("trastienda/catalogo.mjs"), { lotes } = await de("trastienda/inventario.mjs")
@@ -49,6 +49,8 @@ describe("npm run catalogo", () => {
     const preguntar = async (bd, huella) => (await lotes({ bd, url: new URL("http://x/api/staff/lotes?huella=" + huella) })).lotes
     const total = () => [...leerPublicado().productos.values()].reduce((n, p) => n + p.q, 0)
 
+    const cartas = new Map([...leerPublicado().cartas].map(([id, c]) => [id, { ...c }]))
+    assert.ok([...cartas.values()].filter((c) => c.x && c.xe && c.o).length > 1000, "la foto junta las cartas con sus textos")
     const archivo = join(copia, "datos", "tienda.db"), bd = await nueva(archivo), antes = total(), [una, otra] = [...leerPublicado().productos.values()].filter((p) => p.q === 1), H = "ab12".repeat(16), D = "cd34".repeat(16)
     await bd.escribir([
       { sql: "UPDATE productos SET cantidad = 6 WHERE clave = ?", args: [una.clave] },
@@ -63,6 +65,14 @@ describe("npm run catalogo", () => {
     assert.equal(leerPublicado().productos.get(una.clave).q, 6)
     assert.ok(!leerPublicado().productos.has(otra.clave), "lo agotado no viaja")
     assert.equal(readFileSync(join(copia, "data", "inventario.js"), "utf8").includes(H), false, "la huella completa no se publica")
+    for (const [id, c] of leerPublicado().cartas) assert.deepEqual({ ...c }, cartas.get(id), "ninguna carta pierde nada al partir el catálogo")
+
+    // la página lee los mismos datos, y lo pesado va en el archivo que baja después
+    const w = {}, texto = (f) => readFileSync(join(copia, "data", f), "utf8")
+    new Function("window", texto("inventario.js") + texto("textos.js"))(w)
+    const i = w.AC_DATA.cartas.findIndex((c) => c.id === una.id)
+    assert.deepEqual([w.AC_DATA.textos, w.AC_DATA.cartas[i].x, w.AC_DATA.cartas[i].o], [true, undefined, undefined])
+    assert.deepEqual([w.AC_TEXTOS.inventario, w.AC_TEXTOS.x[i]], [w.AC_DATA.generado, cartas.get(una.id).x || ""])
 
     // una base nueva, como la de la página recién conectada
     const b2 = await nueva(":memory:")
@@ -70,6 +80,14 @@ describe("npm run catalogo", () => {
     assert.deepEqual([ya.copias, ya.fecha, ya.nombre], [5, "2026-12-01T00:00:00Z", "Catálogo publicado"])
     assert.deepEqual(await preguntar(b2, D), [], "una carga deshecha se puede volver a subir")
     b2.cerrar()
+
+    // mezclar archivos de dos catálogos pondría a una carta el texto de otra: ni el servidor ni el build lo aceptan
+    writeFileSync(join(copia, "data", "textos.js"), texto("textos.js").replace(w.AC_DATA.generado, "2020-01-01T00:00:00Z"))
+    assert.throws(() => leerPublicado(), /catálogos distintos/)
+    for (const f of ["index.html", "scripts/build.mjs", "scripts/publico.mjs"]) copyFileSync(join(RAIZ, f), join(copia, f))
+    const b = spawnSync(process.execPath, [join(copia, "scripts", "build.mjs")], { env, encoding: "utf8" })
+    assert.equal(b.status, 1)
+    assert.match(b.stderr, /data\/textos\.js no es del mismo catálogo/)
   })
 })
 

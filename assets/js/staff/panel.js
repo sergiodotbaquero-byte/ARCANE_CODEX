@@ -4,7 +4,7 @@
 // Shell» de 21st.dev, de isaiahbjork, rehecha sin dependencias y con la identidad de la marca. Las
 // secciones y su contenido siguen al panel de TOP DECK.
 
-import { $, $$, aviso, campo, cargando, cuandoCierreSesion, cuantas, dinero, esc, estado, fallo, fecha, formulario, icono, imagen, logo, pausa, pedir, pieFormulario } from "./ui.js"
+import { $, $$, aviso, campo, cargando, copiar, cuandoCierreSesion, cuantas, dinero, esc, estado, fallo, fecha, formulario, icono, imagen, logo, pausa, pedir, pieFormulario } from "./ui.js"
 
 const raiz = $("#raiz"), app = $("#app")
 let usuario = null, demo = false, actual = null, contadores = { porAtender: 0, ultimo: "" }
@@ -50,9 +50,9 @@ tema(guardado("ac-tema", "dark"))
 
 /* ------------------------------------------------------------- entrada */
 
-function puerta(titulo, texto, cuerpo) {
+function puerta(titulo, texto, cuerpo, ancha = false) {
   document.title = "Panel · Codex Hobby Center"
-  app.innerHTML = `<main class="st-puerta"><div class="st-puerta-caja"><span class="st-puerta-sello">${logo({ tam: 84 })}</span>
+  app.innerHTML = `<main class="st-puerta"><div class="st-puerta-caja"${ancha ? " data-ancha" : ""}><span class="st-puerta-sello">${logo({ tam: 84 })}</span>
     <header><span class="ac-label">Panel de staff</span><h1>${titulo}</h1>${texto ? `<p>${texto}</p>` : ""}</header>${cuerpo}
     <a class="ac-linkbtn" href="../">Volver a la tienda</a></div></main>`
 }
@@ -70,9 +70,31 @@ function verEntrar(mensaje = "") {
   formulario(f, async (v) => abrir((await pedir("POST", "cuenta/entrar", v)).usuario))
 }
 
+/** Un código de instalación difícil de adivinar y fácil de copiar a mano: sin letras que se confundan. */
+function codigoNuevo() {
+  const letras = "abcdefghjkmnpqrstuvwxyz23456789", al = crypto.getRandomValues(new Uint32Array(20))
+  return [...al].map((n, i) => (i && i % 5 === 0 ? "-" : "") + letras[n % letras.length]).join("")
+}
+const variables = (lista) => `<ul class="st-variables">${lista.map(([nombre, que, valor]) => `<li><span><code>${nombre}</code><small>${que}</small>${valor ? `<code class="st-codigo">${valor}</code>` : ""}</span>
+  <button type="button" class="ac-btn ac-btn-line ac-btn-sm" data-copiar="${valor || nombre}">${icono("copiar", 13)}${valor ? "Copiar código" : "Copiar nombre"}</button></li>`).join("")}</ul>`
+const CODIGO = () => ["CODIGO_INSTALACION", "Este código, hecho para ti. Guárdalo: te lo pedimos al crear la primera cuenta.", codigoNuevo()]
+
+/** La página está publicada, pero nadie ha conectado la base: los pasos, sin tener que buscar el README. */
+function verSinBase() {
+  puerta("Conecta la base de datos", "La tienda ya vende con el inventario publicado. Para abrir las cuentas, registrar los pedidos y usar este panel falta conectar su base de datos. Es gratis y se hace una sola vez.", `<ol class="st-pasos">
+    <li><b>Crea la base.</b> Abre una cuenta en <a href="https://turso.tech" target="_blank" rel="noopener">turso.tech</a> y crea una base de datos en la región <b>US East (Ohio)</b>. Si te deja elegir el motor, escoge <b>libSQL</b>. Copia su dirección y crea una llave (<i>token</i>) para leer y escribir.</li>
+    <li><b>Pásala a Netlify.</b> En la configuración del proyecto abre <b>Environment variables</b> y agrega estas tres:${variables([
+      ["TURSO_DATABASE_URL", "La dirección de la base: empieza por libsql://"],
+      ["TURSO_AUTH_TOKEN", "La llave. Márcala como secreta y no la pegues en ningún otro lado."],
+      CODIGO(),
+    ])}</li>
+    <li><b>Vuelve a publicar</b> la página, para que lea las variables.</li>
+    <li><b>Abre esta dirección otra vez</b> y crea la cuenta de administración con ese código.</li></ol>`, true)
+}
+
 function verInstalar({ pideCodigo, hayCodigo }) {
   if (!hayCodigo) {
-    return puerta("Falta el código de instalación", "Para que nadie más pueda crear la primera cuenta, define la variable <code>CODIGO_INSTALACION</code> donde está publicada la página (un texto de 12 caracteres o más), vuelve a publicar y abre esta dirección otra vez.", "")
+    return puerta("Falta el código de instalación", "Evita que otra persona cree la primera cuenta antes que tú. Agrega esta variable donde está publicada la página (en Netlify, <b>Environment variables</b>), vuelve a publicar y abre esta dirección otra vez.", variables([CODIGO()]), true)
   }
   puerta("Crea la primera cuenta", "Es la de administración: desde ella invitas al resto del equipo.", `<form>${campo("nombre", "Tu nombre", { extra: 'autocomplete="name" maxlength="60" required' })}${campo("correo", "Correo", { tipo: "email", extra: 'autocomplete="username" required' })}
     ${campo("clave", "Clave", { tipo: "password", nota: "Mínimo 10 caracteres. Tres o cuatro palabras sueltas funcionan muy bien.", extra: 'autocomplete="new-password" required' })}
@@ -325,6 +347,10 @@ addEventListener("keydown", (e) => {
 
 /* ------------------------------------------------------------- arranque */
 
+app.addEventListener("click", (e) => {
+  const b = e.target.closest(".st-puerta [data-copiar]")
+  if (b) copiar(b.dataset.copiar, "Copiado. Pégalo en Netlify.")
+})
 cuandoCierreSesion((mensaje) => usuario && verEntrar(mensaje))
 
 async function arrancar() {
@@ -336,7 +362,7 @@ async function arrancar() {
     if (!r.instalada) return verInstalar(r)
     r.usuario ? abrir(r.usuario) : verEntrar()
   } catch (e) {
-    if (e.codigo === "sin-base") return puerta("La base de datos todavía no está conectada", "La tienda funciona con el inventario publicado, pero las cuentas, los pedidos y este panel necesitan la base de datos. Los pasos están en el archivo README del proyecto, en «Conectar la base de datos».", "")
+    if (e.codigo === "sin-base") return verSinBase()
     puerta("No pudimos abrir el panel", e.estado === 404 || e.codigo === "servidor" ? "Aquí solo están las páginas, sin el servidor. En tu equipo, ábrelo con <code>npm run dev</code>." : esc(e.message), `<div class="st-acciones"><button type="button" class="ac-btn ac-btn-solid" data-otra-vez>Intentar de nuevo</button></div>`)
     $("[data-otra-vez]", app).onclick = () => location.reload()
   }

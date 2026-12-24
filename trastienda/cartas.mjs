@@ -91,7 +91,6 @@ export function compactar(c) {
     k: c.keywords, r: RAREZA[c.rarity] || "c", s: c.set, cn: c.collector_number, y: c.released_at,
     lg: FORMATOS.map((f) => LEGAL[leg[f] || "not_legal"] || "n").join(""), a: una("artist"), f: banderas, fr: c.frame, b: c.border_color,
     lay: c.layout, pm: (c.produced_mana || []).join(""), er: c.edhrec_rank, img, lang: c.lang || "en", fin: c.finishes,
-    uri: (c.scryfall_uri || "").split("?")[0],
   }
   if (esp) {
     r.te = deCaras(c, "printed_type_line", " // ")
@@ -114,6 +113,23 @@ function conEspanol(carta, es) {
 const preciosDe = (c) => {
   const p = c.prices || {}
   return { usd: numero(p.usd), usd_foil: numero(p.usd_foil), usd_grabada: numero(p.usd_etched) }
+}
+const PRECIO_DE = { nonfoil: "usd", foil: "usd_foil", etched: "usd_grabada" }
+/**
+ * Scryfall casi nunca les pone precio a las impresiones en otros idiomas: lo que les falte se toma de la
+ * inglesa, igual que en scripts/actualizar_precios.mjs. entradas: [{ carta, precios }]; se completan ahí mismo.
+ */
+async function completarPrecios(entradas, conocidas = new Map()) {
+  const lugar = (k) => `${k.s}/${k.cn}`, incompletas = entradas.filter(({ carta, precios }) => (carta.lang || "en") !== "en" && (carta.fin || ["nonfoil"]).some((f) => !precios[PRECIO_DE[f]]))
+  const faltan = new Map(incompletas.filter((e) => !conocidas.has(lugar(e.carta))).map((e) => [lugar(e.carta), { set: e.carta.s, collector_number: e.carta.cn }]))
+  for (const g of trozos([...faltan.values()], 75)) {
+    const r = await pedirScryfall("/cards/collection", { identifiers: g }, { pausa: 550 })
+    for (const s of (r && r.data) || []) if (s.lang === "en") conocidas.set(`${s.set}/${s.collector_number}`, preciosDe(s))
+  }
+  for (const { carta, precios } of incompletas) {
+    const ingles = conocidas.get(lugar(carta)) || {}
+    for (const k of Object.values(PRECIO_DE)) precios[k] ||= ingles[k] || null
+  }
 }
 
 /* ------------------------------------------------------------ guardar */
@@ -170,7 +186,7 @@ export async function identificar(c) {
 
   // 1. las que ya están en la base con el precio de hoy no se vuelven a preguntar
   const guardadas = await leerCartas(c.bd, lista.filter((x) => x.por && x.por.id).map((x) => x.por.id))
-  const fresca = (f) => f && f.precios && Date.now() - Date.parse(f.precios) < DIA
+  const fresca = (f) => f && f.precios && Date.now() - Date.parse(f.precios) < DIA && ((f.datos.lang || "en") === "en" || usdDe(f, "n"))
   const porPreguntar = [], vistas = new Set()
   for (const x of lista) {
     if (!x.por) continue
@@ -208,15 +224,16 @@ export async function identificar(c) {
     let otra = [...nuevas.values()].find((e) => `${e.carta.s}/${e.carta.cn}/${e.carta.lang}` === clave)
     if (!otra) {
       const s = await pedirScryfall(`/cards/${encodeURIComponent(k.s)}/${encodeURIComponent(k.cn)}/${x.lg}`)
-      if (s) {
-        // las impresiones en otros idiomas casi nunca tienen precio propio: se usa el de la inglesa
-        const propio = preciosDe(s), ingles = (nuevas.get(x.id) || {}).precios || guardadas.get(x.id) || {}
-        otra = { carta: compactar(s), precios: { usd: propio.usd || ingles.usd || null, usd_foil: propio.usd_foil || ingles.usd_foil || null, usd_grabada: propio.usd_grabada || ingles.usd_grabada || null } }
-        nuevas.set(s.id, otra)
-      }
+      if (s) nuevas.set(s.id, (otra = { carta: compactar(s), precios: preciosDe(s) }))
     }
     if (otra) x.id = otra.carta.id
   }
+
+  // 4. los precios que les falten a las que no están en inglés
+  const inglesas = new Map()
+  for (const f of guardadas.values()) if (fresca(f) && (f.datos.lang || "en") === "en") inglesas.set(`${f.datos.s}/${f.datos.cn}`, f)
+  for (const { carta, precios } of nuevas.values()) if ((carta.lang || "en") === "en") inglesas.set(`${carta.s}/${carta.cn}`, precios)
+  await completarPrecios([...nuevas.values()], inglesas)
   await guardarCartas(c.bd, [...nuevas.values()])
   return { cartas: await describir(c.bd, lista.map((x) => x.id)), tasa: leerPublicado().tasa.valor }
 }
@@ -293,12 +310,13 @@ export async function refrescarPrecios(bd, { maximo = 750, horas = 20 } = {}) {
   let revisadas = 0
   for (const g of trozos(viejas, 75)) {
     const r = await pedirScryfall("/cards/collection", { identifiers: g.map((f) => ({ id: f.id })) }, { pausa: 550 })
-    const ahora = new Date().toISOString()
-    const cambios = ((r && r.data) || []).map((s) => {
-      const p = preciosDe(s), antes = filas.get(s.id)
-      // si el precio desaparece de un día para otro se conserva el último conocido
-      return { sql: "UPDATE cartas SET usd = ?, usd_foil = ?, usd_grabada = ?, precios = ? WHERE id = ?", args: [p.usd ?? antes.usd, p.usd_foil ?? antes.usd_foil, p.usd_grabada ?? antes.usd_grabada, ahora, s.id] }
-    })
+    const ahora = new Date().toISOString(), halladas = ((r && r.data) || []).map((s) => ({ carta: filas.get(s.id).datos, precios: preciosDe(s), antes: filas.get(s.id) }))
+    await completarPrecios(halladas)
+    // si el precio desaparece de un día para otro se conserva el último conocido
+    const cambios = halladas.map(({ precios: p, antes }) => ({
+      sql: "UPDATE cartas SET usd = ?, usd_foil = ?, usd_grabada = ?, precios = ? WHERE id = ?",
+      args: [p.usd ?? antes.usd, p.usd_foil ?? antes.usd_foil, p.usd_grabada ?? antes.usd_grabada, ahora, antes.id],
+    }))
     if (cambios.length) await bd.escribir([...cambios, SUBIR_VERSION])
     revisadas += cambios.length
   }

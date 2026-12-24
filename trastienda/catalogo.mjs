@@ -1,7 +1,7 @@
 // Codex Hobby Center — el catálogo del lado del servidor.
 //
 // Hay dos fuentes y una manda:
-//   · data/inventario.js y data/precios.js, la foto que viaja con cada publicación de la página;
+//   · la foto que viaja con cada publicación de la página (data/, la escribe scripts/catalogo.mjs);
 //   · la base de datos, que es la verdad: ahí están las existencias de este momento y las cartas que el
 //     staff subió después de esa foto.
 // La tienda abre con la foto y le pide al servidor solo las diferencias (cambiosPublicos).
@@ -59,12 +59,24 @@ function leerObjeto(ruta, nombre) {
   return JSON.parse(t.slice(i, j + 1))
 }
 
+// Para que la tienda abra rápido, la foto viaja en partes. Aquí cada carta recupera sus textos de reglas y el
+// identificador que comparte con sus otras impresiones.
+function juntar(D, rutaTextos, rutaOraculos) {
+  const T = leerObjeto(rutaTextos, "AC_TEXTOS"), O = JSON.parse(readFileSync(rutaOraculos, "utf8"))
+  if (T.inventario !== D.generado || O.inventario !== D.generado) throw new Error("Los archivos de data/ son de catálogos distintos: ejecuta «npm run catalogo» y publícalos juntos")
+  D.cartas.forEach((c, i) => {
+    if (O.o[i]) c.o = O.o[i]
+    if (T.x[i]) c.x = T.x[i]
+    if (T.xe[i]) c.xe = T.xe[i]
+  })
+}
+
 let foto = null
-/** data/inventario.js y data/precios.js, listos para consultar. Se vuelven a leer solo si cambiaron. */
+/** La foto publicada, lista para consultar. Se vuelve a leer solo si cambió algún archivo. */
 export function leerPublicado() {
   const carpeta = carpetaConDatos()
   if (!carpeta) throw new Error("Falta data/inventario.js")
-  const rutas = ["inventario.js", "precios.js"].map((f) => join(carpeta, "data", f))
+  const rutas = ["inventario.js", "precios.js", "textos.js", "servidor/oraculos.json"].map((f) => join(carpeta, "data", f))
   const huella = rutas.map((f) => {
     try {
       const s = statSync(f)
@@ -76,6 +88,7 @@ export function leerPublicado() {
   if (foto && foto.huella === huella) return foto
 
   const D = leerObjeto(rutas[0], "AC_DATA")
+  if (D.textos) juntar(D, rutas[2], rutas[3])
   const PR = existsSync(rutas[1]) ? leerObjeto(rutas[1], "AC_PRECIOS") : null
   const fechaPrecios = PRECIO.unir(D, PR)
   const cartas = new Map(D.cartas.map((c) => [c.id, c]))
@@ -164,7 +177,8 @@ export async function cambiosPublicos(bd) {
     if (x.q <= 0) continue
     if (!base.cartas.has(x.id) && !vistas.has(x.id)) {
       vistas.add(x.id)
-      cartas.push(x.carta)
+      const { o, uri, ...carta } = x.carta // la página no los usa
+      cartas.push(carta)
       if (!base.sets[x.carta.s] && todas[x.carta.s]) sets[x.carta.s] = todas[x.carta.s]
     }
     productos.push({ i: x.id, f: x.f, q: x.q, cd: x.cd, lg: x.lg, u: x.u, ...(x.ad ? { ad: x.ad } : {}), ...(x.pf ? { pf: x.pf } : {}) })

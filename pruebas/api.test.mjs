@@ -59,14 +59,14 @@ for (const [motor, abrir] of Object.entries(MOTORES)) {
     describe("la primera cuenta", () => {
       test("sin instalar, la tienda sigue como siempre y nadie puede crear cuentas", async () => {
         const t = await tienda({ bd: await abrir() }), p = t.persona()
-        assert.deepEqual((await p("GET", "catalogo")).datos, { activa: false })
+        assert.deepEqual((await p("GET", "catalogo")).datos, { activa: false, falta: "cuenta" })
         assert.equal((await p("POST", "cuenta/crear", { nombre: "Eva", correo: "eva@x.co", celular: "3001112233", clave: t.CLAVE, acepta: true })).estado, 503)
         assert.equal((await p("GET", "staff/inicio")).datos.instalada, false)
       })
       test("con cartas pero sin nadie de administración, tampoco recibe cuentas ni pedidos", async () => {
         const t = await tienda({ bd: await abrir() }), p = t.persona(), x = conCopias(1)[0]
         await cargarPublicado(t.bd)
-        assert.deepEqual((await p("GET", "catalogo")).datos, { activa: false })
+        assert.deepEqual((await p("GET", "catalogo")).datos, { activa: false, falta: "cuenta" })
         assert.equal((await p("POST", "cuenta/crear", { nombre: "Eva", correo: "eva@x.co", celular: "3001112233", clave: t.CLAVE, acepta: true })).datos.error, "sin-instalar")
         assert.equal((await p("POST", "pedidos", pedido([{ k: x.clave, n: 1 }]))).datos.error, "sin-instalar")
         assert.equal(await t.copias(x.clave), x.q)
@@ -353,6 +353,7 @@ for (const [motor, abrir] of Object.entries(MOTORES)) {
           [
             carta(1), carta(2, { rarity: "common", prices: {} }), carta(3), carta(4, { name: "Doble // Cara", oracle_id: null, image_uris: null, card_faces: [{ oracle_id: id(904), name: "Doble", image_uris: {}, oracle_text: "A" }, { name: "Cara", image_uris: {}, oracle_text: "B" }] }),
             carta(50, { oracle_id: id(901), lang: "es", set: "zzz", collector_number: "1", printed_name: "Carta en español", printed_type_line: "Criatura — Elfo", printed_text: "Vuela. (Vuela.)", prices: {} }),
+            carta(5, { prices: { usd: "3.00", usd_foil: "7.00" } }), carta(51, { oracle_id: id(905), lang: "es", collector_number: "5", printed_name: "Quinta carta", prices: {} }),
           ],
           { ediciones: { zzz: { name: "Edición de Prueba", released_at: "2026-12-01", set_type: "expansion", icon_svg_uri: "https://svgs.scryfall.io/sets/zzz.svg?1" } } },
         )
@@ -393,6 +394,20 @@ for (const [motor, abrir] of Object.entries(MOTORES)) {
         assert.equal(scry.pedidos.length, van, "lo que ya se sabe hoy no se vuelve a preguntar")
       })
 
+      test("con el ID de la impresión en español, el precio es el de la inglesa, al cargarla y cada día", async () => {
+        const [c] = (await admin("POST", "staff/cartas/identificar", { cartas: [{ id: id(51), lg: "es" }] })).datos.cartas
+        assert.deepEqual([c.lang, c.usd.n, c.usd.f], ["es", 3, 7])
+        const clave = `${id(51)}|n|NM|es`
+        await admin("POST", "staff/lotes", { id: crypto.randomUUID(), origen: "manual", filas: [{ id: id(51), f: "n", cd: "NM", lg: "es", n: 1 }] })
+        assert.equal((await t.persona()("GET", "catalogo")).datos.productos.find((p) => p.i === id(51)).u, 3)
+        // sube el precio de la inglesa: al día siguiente, el de la carta en español también
+        scry.cartas.find((k) => k.id === id(5)).prices = { usd: "4.50", usd_foil: "7.00" }
+        await t.bd.escribir([{ sql: "UPDATE cartas SET precios = '2020-01-01T00:00:00Z' WHERE id = ?", args: [id(51)] }])
+        assert.equal((await admin("POST", "staff/precios")).datos.revisadas, 1)
+        assert.equal((await t.persona()("GET", "catalogo")).datos.productos.find((p) => p.i === id(51)).u, 4.5)
+        await admin("POST", `staff/productos/${encodeURIComponent(clave)}/mover`, { tipo: "ajuste", cantidad: -1, motivo: "prueba" })
+      })
+
       test("trae los textos en español y los comparte entre impresiones", async () => {
         const r = await admin("POST", "staff/cartas/espanol", { oraculos: [id(901), id(902)] })
         assert.deepEqual(r.datos, { listas: 2, conNombre: 1 })
@@ -412,6 +427,7 @@ for (const [motor, abrir] of Object.entries(MOTORES)) {
         assert.equal(await t.copias(`${id(1)}|n|NM|en`), 3)
         const c = (await t.persona()("GET", "catalogo")).datos
         assert.deepEqual(c.cartas.map((k) => k.n).sort(), ["Carta Nueva 1", "Carta Nueva 2"])
+        assert.deepEqual(c.cartas.map((k) => [k.x, "o" in k, "uri" in k]), Array(2).fill(["Flying (It flies.)", false, false]), "con su texto y sin lo que la página no usa")
         assert.equal(c.productos.length, 3)
         assert.equal(c.sets.zzz.n, "Edición de Prueba")
         assert.equal(c.productos.find((p) => p.f === "f").u, 5)
@@ -486,6 +502,15 @@ describe("Turso", () => {
     } finally {
       console.error = real
     }
+  })
+  test("publicada sin base, la tienda abre igual y se dice qué falta", async () => {
+    const abrir = async (ruta) => {
+      const r = await manejar(new Request("https://codex.test/api/" + ruta), { ip: "1.2.3.4", enNube: true, entorno: {} })
+      return [r.status, await r.json()]
+    }
+    assert.deepEqual(await abrir("catalogo"), [200, { activa: false, falta: "base" }])
+    const [estado, panel] = await abrir("staff/inicio")
+    assert.deepEqual([estado, panel.error], [503, "sin-base"])
   })
   test("las escrituras a la vez esperan su turno", async () => {
     const f = await tursoFalso()

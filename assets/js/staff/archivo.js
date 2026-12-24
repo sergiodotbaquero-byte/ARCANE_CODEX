@@ -82,6 +82,7 @@ const COLUMNAS = {
   lg: ["language", "lang", "idioma"],
   ad: ["added", "dateadded", "agregada", "agregado", "fecha", "fechadeagregada"],
   proxy: ["proxy"], firmada: ["signed", "firmada"], alterada: ["altered", "alteredart", "alter", "alterada"], error: ["misprint"],
+  lista: ["containername", "bindername", "foldername", "listname"],
 }
 
 /** Reconoce las columnas por su nombre. Devuelve { id: 3, n: 0, … } con su posición. */
@@ -240,7 +241,8 @@ export function leerLinea(linea, codigoDe = () => "") {
 /**
  * Lee un archivo o una lista pegada.
  *   ediciones: { codigo: { n: nombre } }, para reconocer las que vienen por su nombre completo.
- * Devuelve { formato, filas: [{ linea, texto, id?, s?, cn?, n, q, f, cd, lg, ad?, avisos }], malas: [{ linea, texto, motivo }], error? }
+ * Devuelve { formato, nombre, filas: [{ linea, texto, id?, s?, cn?, n, q, f, cd, lg, ad?, avisos }], malas: [{ linea, texto, motivo }], error? }
+ * nombre: el de la carpeta o lista de la aplicación, si todo el archivo es de una sola.
  */
 export function interpretar(texto, { ediciones = {} } = {}) {
   const porNombre = new Map(Object.entries(ediciones).map(([k, e]) => [llano(e.n), k]))
@@ -261,12 +263,14 @@ export function interpretar(texto, { ediciones = {} } = {}) {
   let [sep, n] = aviso ? [aviso[1], 2] : separadorDe(primera)
   if (n < 2) sep = "\0" // una sola columna: las comas son parte de los nombres
   const columnas = columnasDe(partirCSV(primera, sep)[0]?.celdas || [])
-  let formato, r
+  let formato, r, nombre = ""
   if (sirve(columnas)) {
     const [cabeza, ...filas] = partirCSV(texto, sep), titulos = cabeza.celdas.map(llano)
     if (filas.length > MAX_FILAS) return { formato: "", filas: [], malas: [], error: `Tiene ${filas.length.toLocaleString("es-CO")} filas. Divídelo en partes de ${MAX_FILAS.toLocaleString("es-CO")}.` }
     formato = (FORMATOS.find(([, c]) => titulos.includes(c)) || ["Tabla"])[0]
     r = leerTabla(filas.map((f) => ({ ...f, linea: f.linea + salto })), columnas, codigoDe)
+    const listas = columnas.lista === undefined ? [] : [...new Set(filas.map((f) => (f.celdas[columnas.lista] || "").trim()))]
+    if (listas.length === 1) nombre = listas[0].slice(0, 80)
   } else if (n >= 4 || /\.(?:png|jpe?g|pdf|xlsx?)$/i.test(primera) || /^(?:PK|%PDF|\x89PNG)/.test(primera)) {
     const excel = /^PK/.test(primera)
     return { formato: "", filas: [], malas: [], error: excel ? "Es un libro de Excel. Ábrelo y guárdalo como CSV." : "No encontramos las columnas de las cartas. Debe tener el nombre, o la edición y el número." }
@@ -280,8 +284,8 @@ export function interpretar(texto, { ediciones = {} } = {}) {
     })
     if (r.filas.length > MAX_FILAS) return { formato, filas: [], malas: [], error: `Son más de ${MAX_FILAS.toLocaleString("es-CO")} líneas. Divide la lista.` }
   }
-  if (!r.filas.length && !r.malas.length) return { formato, ...r, error: "No tiene ninguna carta." }
-  return { formato, ...r }
+  if (!r.filas.length && !r.malas.length) return { formato, nombre, ...r, error: "No tiene ninguna carta." }
+  return { formato, nombre, ...r }
 }
 
 /** El archivo de ejemplo que se puede bajar desde el panel. */

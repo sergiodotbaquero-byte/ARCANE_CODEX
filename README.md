@@ -9,7 +9,7 @@ Está hecha con HTML, CSS y JavaScript sin dependencias: se maneja con Node.js (
 - **Cada carta tiene su propia página**: se mira en una vista rápida o se abre en otra pestaña, y el carrito es el mismo en todas.
 - **Compra como en TOP DECK**: cada impresión es una sola carta en la vitrina (con sus versiones de acabado, estado e idioma), se agrega con la bolsa y vuela al carrito; la ficha se gira y se voltea, y el selector de cantidad avisa cuando no quedan más copias. Ver «Cómo compran los clientes».
 - **Pedidos**: el cliente escribe sus datos y elige la entrega; no necesita cuenta. Con la base de datos conectada, el pedido queda registrado y aparta las copias. Sin ella, sale escrito por WhatsApp (o se copia para pegarlo en cualquier chat).
-- **Cuentas de clientes** (opcionales): guardan la dirección, muestran en qué va cada pedido, dejan cancelarlo mientras no esté pagado y volver a pedir lo mismo.
+- **Cuentas de clientes** (opcionales): se abren con el botón **Entrar** de la cabecera. Guardan la dirección, muestran en qué va cada pedido, dejan cancelarlo mientras no esté pagado y volver a pedir lo mismo.
 - **Panel de staff** en `/staff/`: ventas y analíticas, pedidos, clientes, inventario, carga de cartas (con la cámara, a mano o desde archivos) y usuarios con roles. Ver [Panel de staff](#panel-de-staff).
 - **App instalable (PWA)**: se instala en el teléfono o el computador y abre sin conexión con la última copia.
 
@@ -42,17 +42,19 @@ Usa siempre este servidor: solo entrega lo que se publica. Otros, como `python -
 | `npm run inventario` | Arma el catálogo desde cero con los CSV, sin base de datos (Python) |
 | `npm run precios` | Pone al día los precios de mercado y la TRM en `data/precios.js` (ver [Precios y TRM](#precios-y-trm)) |
 | `npm run iconos` | Vuelve a dibujar los íconos de la app |
-| `npm test` | Corre las pruebas del servidor, de la lectura de archivos, del escáner y de lo que se publica |
+| `npm test` | Corre las pruebas del servidor, del buscador, de la lectura de archivos, del escáner y de lo que se publica |
 
 ## Panel de staff
 
 ### Entrar por primera vez
 
-1. Corre `npm run dev` y abre <http://localhost:8765/staff/>.
+1. Corre `npm run dev`, abre <http://localhost:8765> y toca **Entrar**, arriba a la derecha. También puedes ir directo a <http://localhost:8765/staff/>.
 2. Crea la primera cuenta. Es la de administración, y en tu propio equipo no pide ningún código.
 3. En **Usuarios y roles**, invita al resto del equipo: el panel te da un enlace para cada persona y ella elige su clave.
 
-Todo queda en `datos/tienda.db`: cuentas, pedidos, clientes y movimientos. Ese archivo no va al repositorio, así que haz una copia de vez en cuando. Mientras no exista la primera cuenta, la tienda no registra pedidos ni cuentas de clientes: funciona con el catálogo publicado.
+Desde ahí, clientes y equipo entran por el mismo botón **Entrar** de la tienda. A quien es del equipo, su cuenta le muestra **Ir al panel**; el pie de la página también tiene un enlace, **Acceso del equipo**.
+
+Todo queda en `datos/tienda.db`: cuentas, pedidos, clientes y movimientos. Ese archivo no va al repositorio, así que haz una copia de vez en cuando. Mientras no exista la primera cuenta, la tienda no registra pedidos ni cuentas de clientes: funciona con el catálogo publicado, y **Entrar** explica qué falta.
 
 Para conocer el panel sin tocar nada, `npm run demo` lo abre con ventas y clientes inventados; las cuentas de ejemplo salen en la consola.
 
@@ -98,7 +100,7 @@ Compara el dibujo de la carta con las firmas de `data/huellas/`; no lee texto, a
 
 ## Conectar la base de datos
 
-La página publicada funciona sin base de datos, con el catálogo publicado y los pedidos por mensaje. Para tener cuentas, pedidos registrados y panel en internet usa [Turso](https://turso.tech), que tiene un plan gratis.
+La página publicada funciona sin base de datos, con el catálogo publicado y los pedidos por mensaje. Para tener cuentas, pedidos registrados y panel en internet usa [Turso](https://turso.tech), que tiene un plan gratis. Estos mismos pasos salen en `/staff/` mientras la base no esté conectada, con un botón para copiar cada variable.
 
 1. Crea una cuenta en Turso y una base de datos en la región **US East (Ohio)**, donde corren por defecto las funciones de Netlify. Si te deja elegir el motor, escoge **libSQL**. Copia su dirección (`libsql://…`) y crea una llave de acceso (*token*) para leer y escribir.
 2. En Netlify, en la configuración del proyecto, abre **Environment variables** y agrega:
@@ -107,7 +109,7 @@ La página publicada funciona sin base de datos, con el catálogo publicado y lo
    |---|---|
    | `TURSO_DATABASE_URL` | La dirección de la base |
    | `TURSO_AUTH_TOKEN` | La llave. Márcala como secreta |
-   | `CODIGO_INSTALACION` | Un texto que inventes, de 12 caracteres o más. Evita que otra persona cree la primera cuenta |
+   | `CODIGO_INSTALACION` | Un texto que inventes, de 12 caracteres o más, o el que te propone `/staff/`. Evita que otra persona cree la primera cuenta |
 
 3. Vuelve a publicar la página para que lea las variables.
 4. Abre `/staff/` en la página publicada y crea la primera cuenta con ese código. En ese momento la base recibe todo el catálogo publicado, con sus copias. Si la dirección o la llave quedaron mal copiadas, el panel te dice cuál revisar.
@@ -132,11 +134,11 @@ npm run catalogo
 
 Las cartas se cargan en el panel (ver [Cargar cartas](#cargar-cartas)). Con la base de datos conectada se ven en la tienda de inmediato.
 
-`data/inventario.js` y `data/precios.js` son la foto del catálogo que viaja con la página: lo que se ve sin base de datos, sin internet y en el primer segundo. Para ponerla al día después de cargar cartas:
+La carpeta `data/` guarda la foto del catálogo que viaja con la página: lo que se ve sin base de datos y sin internet. Va en partes para que la tienda abra rápido: primero las cartas y los precios, y los textos de reglas cuando las cartas ya se ven. Para ponerla al día después de cargar cartas:
 
 1. `npm run catalogo` la rehace con lo que hay en la base.
 2. `npm run huellas` le enseña al escáner las cartas nuevas.
-3. Sube al repositorio los cambios de `data/`.
+3. Sube al repositorio **todos** los cambios de `data/` juntos. Si falta alguno, el build se detiene y lo dice.
 
 ### Desde cero, con los CSV
 
@@ -293,6 +295,7 @@ La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (esa carpeta
 | `assets/js/mtg-es.js` | Vocabulario de Magic en español: tipos, habilidades, colores, formatos, búsqueda por efecto y jerga de cada idioma |
 | `assets/js/busqueda.js` | Motor de búsqueda (tolerancia a errores, filtros escritos, idioma de la búsqueda) |
 | `assets/js/magia.js` | Sello, astrolabio, cielos estrellados, cintas y efectos |
+| `assets/js/inicio.js` | Lo que se ve mientras baja el catálogo: tema, sello, cielos y menú. Guarda lo que alguien alcance a escribir o tocar |
 | `assets/js/compra.js` | Piezas de la compra: selector de cantidad, carta que vuela al carrito, carta 3D de la ficha, inclinación de la vitrina, cifras que ruedan y código de barras del recibo |
 | `assets/js/app.js` | Catálogo, filtros, ficha de carta (vista rápida y página propia), carrito, finalizar pedido y recibo, destacadas y ediciones |
 | `assets/js/precio.js` | Cómo se calcula cada precio; lo usan la tienda, el panel y el servidor |
@@ -304,6 +307,8 @@ La página sigue el manual de marca de la carpeta `SHAPE_IDENTITY/` (esa carpeta
 | `manifest.webmanifest` | Nombre, colores e íconos de la app instalable |
 | `sw.js` | Service worker: copia de la página para usarla sin conexión |
 | `data/inventario.js` | Inventario generado (no editar a mano) |
+| `data/textos.js` | Los textos de reglas de las cartas, en inglés y español (generado) |
+| `data/servidor/oraculos.json` | Qué impresiones son la misma carta; solo lo usa el servidor y no se publica (generado) |
 | `data/precios.js` | Precios de mercado y TRM más recientes (generado, no editar a mano) |
 | `data/huellas/` | Las firmas con las que el escáner reconoce las cartas (generadas con `npm run huellas`) |
 | `datos/` | La base de datos de tu equipo (no va al repositorio) |

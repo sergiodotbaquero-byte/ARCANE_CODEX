@@ -19,7 +19,9 @@
     return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
   }
   function norm(s) {
-    return sinTildes(String(s == null ? "" : s).toLowerCase())
+    s = String(s == null ? "" : s).toLowerCase()
+    if (/[^\x00-\x7f]/.test(s)) s = sinTildes(s) // casi todo el inglés es texto simple: se ahorra ese paso
+    return s
       .replace(/[’'`´]/g, "")
       .replace(/[^a-z0-9]+/g, " ")
       .trim()
@@ -109,6 +111,7 @@
     var i = this.mapa.get(tok)
     if (i === undefined) {
       i = this.vocab.length
+      if (this.cache.size) this.cache.clear() // hay una palabra nueva: lo ya buscado puede tener más parecidas
       this.mapa.set(tok, i)
       this.vocab.push(tok)
       this.fon.push(fon(tok))
@@ -154,6 +157,8 @@
 
   var D = null // datos (window.AC_DATA)
   var I = null // índices
+  var conTextos = true // ¿ya se pueden indexar los textos de reglas? Llegan después que las cartas (ponerTextos)
+  var hayTextos = true // ¿y están? Si no se pudieron traer, la tienda sigue sin ellos
   var precioVenta = function () {
     return 0
   }
@@ -172,13 +177,20 @@
     return m
   }
 
+  // Abrir la tienda solo necesita esto. Las palabras de los nombres, los tipos y los textos, que son lo
+  // demorado, las indexa después indexar().
   function iniciar(datos, opciones) {
     D = datos
     if (opciones && opciones.precio) precioVenta = opciones.precio
-    var C = D.cartas, N = C.length
+    conTextos = hayTextos = !D.textos
+    voces = armando = unicos = null
+    var C = D.cartas, N = C.length, grupos = new Map()
     I = {
       nombre: new Campo(), tipo: new Campo(), texto: new Campo(),
       nombres: [], nombresNorm: [], nombresComp: [], tipoEN: [], tipoToks: [], textoNorm: [], textoEN: [], setNorm: {},
+      van: 0, // cuántas cartas tienen ya indexados sus nombres y tipos
+      vanTextos: 0, // y cuántas su texto de reglas
+      impresiones: [], // los productos de todas las impresiones de una misma carta, por c._g
     }
     for (var k in D.sets) I.setNorm[k] = norm(D.sets[k].n)
     for (var i = 0; i < N; i++) {
@@ -186,50 +198,78 @@
       c._cm = mascara(c.c || "")
       c._im = mascara(c.ci || "")
       c._flags = c.f || []
-      // nombres: inglés, traducciones al español, nombre impreso, y cada cara por separado
-      var lista = [c.n].concat(c.es || [])
-      if (c.pn) lista.push(c.pn)
-      var extra = []
-      lista.forEach(function (n) {
-        if (n && n.indexOf(" // ") >= 0) extra = extra.concat(n.split(" // "))
-      })
-      lista = lista.concat(extra)
-      var vistos = new Set(), nn = [], nc = [], orig = []
-      for (var j = 0; j < lista.length; j++) {
-        var x = norm(lista[j])
-        if (!x || vistos.has(x)) continue
-        vistos.add(x)
-        nn.push(x)
-        nc.push(x.replace(/ /g, ""))
-        orig.push(lista[j])
-        x.split(" ").forEach(function (t) {
-          I.nombre.agregar(t, i)
-        })
+      I.textoEN.push("")
+      I.textoNorm.push("")
+      // c._g: la misma carta en cualquier edición. Con el nombre bastaría si no fuera por las fichas, que
+      // pueden llamarse igual y ser distintas
+      var clave = [c.n, c.t, c.p, c.to, c.c].join("|")
+      c._g = grupos.get(clave)
+      if (c._g === undefined) {
+        grupos.set(clave, (c._g = grupos.size))
+        I.impresiones.push([])
       }
-      I.nombres.push(orig)
-      I.nombresNorm.push(nn)
-      I.nombresComp.push(nc)
-      var te = norm(c.t), tes = norm(c.te || "")
-      I.tipoEN.push(te)
-      var tt = new Set((te + " " + tes).split(" ").filter(Boolean))
-      I.tipoToks.push(tt)
-      tt.forEach(function (t) {
-        I.tipo.agregar(t, i)
-      })
-      var xe = norm(c.x), xs = norm(c.xe || "")
-      I.textoEN.push(xe)
-      I.textoNorm.push(xe + " | " + xs)
-      new Set((xe + " " + xs).split(" ").filter(Boolean)).forEach(function (t) {
-        I.texto.agregar(t, i)
-      })
     }
-    I.porOracle = new Map()
-    D.productos.forEach(function (p, idx) {
-      var o = C[p.c].o || C[p.c].id
-      if (!I.porOracle.has(o)) I.porOracle.set(o, [])
-      I.porOracle.get(o).push(idx)
+    D.productos.forEach(function (p, idx) { I.impresiones[C[p.c]._g].push(idx) })
+  }
+
+  // Indexa lo que falte mientras quedaTiempo() lo permita, para que la página no se detenga; sin esa
+  // función, todo de una vez (alguien buscó antes). Devuelve true cuando está completo.
+  function indexar(quedaTiempo) {
+    var N = D.cartas.length
+    while (I.van < N || (conTextos && I.vanTextos < N)) {
+      var fin
+      if (I.van < N) for (fin = Math.min(I.van + 40, N); I.van < fin; I.van++) indexarNombres(I.van)
+      else for (fin = Math.min(I.vanTextos + 40, N); I.vanTextos < fin; I.vanTextos++) indexarTexto(I.vanTextos)
+      if (quedaTiempo && !quedaTiempo()) return false
+    }
+    return true
+  }
+  function indexarNombres(i) {
+    var c = D.cartas[i]
+    // nombres: inglés, traducciones al español, nombre impreso, y cada cara por separado
+    var lista = [c.n].concat(c.es || [])
+    if (c.pn) lista.push(c.pn)
+    var extra = []
+    lista.forEach(function (n) {
+      if (n && n.indexOf(" // ") >= 0) extra = extra.concat(n.split(" // "))
     })
-    return I
+    lista = lista.concat(extra)
+    var vistos = new Set(), nn = [], nc = [], orig = []
+    lista.forEach(function (n) {
+      var x = norm(n)
+      if (!x || vistos.has(x)) return
+      vistos.add(x)
+      nn.push(x)
+      nc.push(x.replace(/ /g, ""))
+      orig.push(n)
+      x.split(" ").forEach(function (t) { I.nombre.agregar(t, i) })
+    })
+    I.nombres.push(orig)
+    I.nombresNorm.push(nn)
+    I.nombresComp.push(nc)
+    var te = norm(c.t), tes = norm(c.te || "")
+    I.tipoEN.push(te)
+    var tt = new Set((te + " " + tes).split(" ").filter(Boolean))
+    I.tipoToks.push(tt)
+    tt.forEach(function (t) { I.tipo.agregar(t, i) })
+  }
+  function indexarTexto(i) {
+    var c = D.cartas[i], xe = norm(c.x), xs = norm(c.xe || "")
+    I.textoEN[i] = xe
+    I.textoNorm[i] = xe + " | " + xs
+    new Set((xe + " " + xs).split(" ").filter(Boolean)).forEach(function (t) { I.texto.agregar(t, i) })
+  }
+
+  // Los textos de reglas pesan la mitad del catálogo y viajan aparte (data/textos.js), en el mismo orden de
+  // las cartas. Mientras llegan se busca por nombre y tipo; si no llegan o son de otro inventario, también.
+  function ponerTextos(T) {
+    if (T && T.inventario === D.generado) {
+      hayTextos = true
+      T.x.forEach(function (x, i) { if (x) D.cartas[i].x = x })
+      T.xe.forEach(function (x, i) { if (x) D.cartas[i].xe = x })
+    }
+    conTextos = true
+    voces = armando = null // el vocabulario de cada idioma también sale de los textos
   }
 
   /* ------------------------------------------------------ texto libre */
@@ -329,6 +369,7 @@
   function puntuarTexto(texto) {
     var toks = tokens(texto)
     if (!toks.length) return null
+    indexar()
     var soloVacias = toks.every(function (t) {
       return VACIAS.has(t)
     })
@@ -402,6 +443,7 @@
   // El vocabulario se arma de a 60 cartas mientras quedaTiempo() lo permita, para que la página no
   // se detenga; sin esa función, de una sola vez. Devuelve true cuando está completo.
   function prepararVoces(quedaTiempo) {
+    if (!indexar(quedaTiempo)) return false
     if (voces) return true
     var v = armando, posesivos = /([a-z]+)['’]s\b/gi, k, m
     if (!v) {
@@ -539,6 +581,7 @@
   function sugerencias(texto, max) {
     var q = norm(texto).replace(/ /g, "")
     if (q.length < 3) return []
+    indexar()
     if (!unicos) {
       unicos = []
       var vistos = new Set()
@@ -852,7 +895,7 @@
       case "historic":
         return function (p, c, i) { return /\b(legendary|artifact|saga)\b/.test(I.tipoEN[i]) }
       case "vanilla":
-        return function (p, c, i) { return /\bcreature\b/.test(I.tipoEN[i]) && !c.x }
+        return function (p, c, i) { return hayTextos && /\bcreature\b/.test(I.tipoEN[i]) && !c.x }
       case "multicolor":
         return function (p, c) { return bits(c._cm) >= 2 }
       case "monocolor":
@@ -1269,6 +1312,8 @@
   function ejecutar(analisis, estadoPanel) {
     var P = D.productos, C = D.cartas
     var panel = filtrosPanel(estadoPanel)
+    // el catálogo completo, sin buscar ni filtrar, no necesita las palabras
+    if (panel.length || analisis.grupos.some(function (g) { return g.texto || g.filtros.length || g.frases.length || g.excluir.length })) indexar()
     var grupos = analisis.grupos.map(function (g) {
       return { g: g, sc: g.texto ? puntuarTexto(g.texto) : null }
     })
@@ -1336,21 +1381,23 @@
     })
     var vistos = new Set(), out = []
     for (var k = 0; k < cand.length && out.length < (max || 8); k++) {
-      var c = D.cartas[cand[k]], o = c.o || c.id
-      if (vistos.has(o)) continue
-      vistos.add(o)
-      out.push({ carta: cand[k], s: sc.puntos[cand[k]], productos: I.porOracle.get(o) || [] })
+      var g2 = D.cartas[cand[k]]._g
+      if (vistos.has(g2)) continue
+      vistos.add(g2)
+      out.push({ carta: cand[k], s: sc.puntos[cand[k]], productos: I.impresiones[g2] })
     }
     return out
   }
 
   root.AC_BUSQUEDA = {
     norm: norm, fon: fon, dist: dist, tokens: tokens, numero: numero,
-    iniciar: iniciar, analizar: analizar, ejecutar: ejecutar, autocompletar: autocompletar,
+    iniciar: iniciar, ponerTextos: ponerTextos, analizar: analizar, ejecutar: ejecutar, autocompletar: autocompletar,
     sugerencias: sugerencias, puntuarTexto: puntuarTexto, concepto: concepto,
-    idioma: idioma, prepararIdioma: prepararVoces, porEspanol: porEspanol,
-    indice: function () { return I },
-    nombres: function (i) { return I.nombres[i] },
-    hermanos: function (o) { return (I.porOracle.get(o) || []).slice() },
+    idioma: idioma, porEspanol: porEspanol,
+    // indexa y arma el vocabulario de a poco (ver indexar); devuelve true cuando no falta nada por ahora. El
+    // vocabulario espera a los textos, para no armarlo dos veces
+    preparar: function (quedaTiempo) { return indexar(quedaTiempo) && (!conTextos || prepararVoces(quedaTiempo)) },
+    // los productos de la misma carta en todas sus impresiones
+    impresiones: function (c) { return I.impresiones[c._g].slice() },
   }
 })(typeof window !== "undefined" ? window : globalThis)

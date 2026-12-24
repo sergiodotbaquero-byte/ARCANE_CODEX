@@ -116,7 +116,8 @@
     )
   }
 
-  // Astrolabio grabado: anillos finos con graduación cada 5°, para poner detrás del sello
+  // Astrolabio grabado: anillos finos con graduación cada 5°, para poner detrás del sello. Cada anillo es un
+  // dibujo aparte: así girar no obliga al navegador a redibujar (dentro de un mismo SVG sí, en cada cuadro)
   function astrolabio() {
     var marcas = "", nodos = ""
     for (var i = 0; i < 72; i++) {
@@ -129,12 +130,15 @@
       var b = (k * Math.PI) / 2, x = 50 + Math.cos(b) * 40.5, y = 50 + Math.sin(b) * 40.5
       nodos += '<rect x="' + (x - 0.9).toFixed(2) + '" y="' + (y - 0.9).toFixed(2) + '" width="1.8" height="1.8" transform="rotate(45 ' + x.toFixed(2) + " " + y.toFixed(2) + ')" fill="currentColor" stroke="none"/>'
     }
+    var anillo = function (clase, dibujo) {
+      return '<svg class="' + clase + '" viewBox="0 0 100 100" fill="none" stroke="currentColor" focusable="false">' + dibujo + "</svg>"
+    }
     return (
-      '<svg class="ac-astro" viewBox="0 0 100 100" fill="none" stroke="currentColor" aria-hidden="true" focusable="false">' +
-      '<g class="ac-astro-a"><circle cx="50" cy="50" r="48.4" stroke-width=".16"/><circle cx="50" cy="50" r="47" stroke-width=".12"/><path d="' + marcas + '" stroke-width=".16"/></g>' +
-      '<g class="ac-astro-b"><circle cx="50" cy="50" r="40.5" stroke-width=".14" stroke-dasharray=".35 1.4"/>' + nodos + "</g>" +
-      '<g class="ac-astro-c"><circle cx="50" cy="50" r="35" stroke-width=".1"/><path d="M50 13V19M50 81V87M13 50H19M81 50H87" stroke-width=".14"/></g>' +
-      "</svg>"
+      '<div class="ac-astro" aria-hidden="true">' +
+      anillo("ac-astro-a", '<circle cx="50" cy="50" r="48.4" stroke-width=".16"/><circle cx="50" cy="50" r="47" stroke-width=".12"/><path d="' + marcas + '" stroke-width=".16"/>') +
+      anillo("ac-astro-b", '<circle cx="50" cy="50" r="40.5" stroke-width=".14" stroke-dasharray=".35 1.4"/>' + nodos) +
+      anillo("ac-astro-c", '<circle cx="50" cy="50" r="35" stroke-width=".1"/><path d="M50 13V19M50 81V87M13 50H19M81 50H87" stroke-width=".14"/>') +
+      "</div>"
     )
   }
 
@@ -193,7 +197,8 @@
     var RADIO = 150 // alcance de las constelaciones alrededor del puntero
     var w = 0, h = 0, dpr = 1, base = 0, ultimo = 0
     var estrellas = [], chispas = [], fugaz = null, proxFugaz = 0
-    var raf = 0, corriendo = false, visible = true
+    var raf = 0, reloj = 0, corriendo = false, visible = true
+    var calma = false // nada se mueve: las estrellas solo titilan
     var ptr = { x: 0, y: 0, on: false }
     var luz = { x: 0, y: 0, a: 0 } // luz de vela: sigue al puntero con un poco de retraso
     var par = { x: 0, y: 0 } // paralaje suave según el puntero (de -1 a 1)
@@ -226,17 +231,20 @@
       var dt = ultimo ? clamp((t - ultimo) / 16.7, 0.5, 3) : 1
       ultimo = t
       var ts = t / 1000, activo = ptr.on && interactivo, i, s, x, y
+      var haciaX = activo ? (ptr.x / w - 0.5) * 2 : 0, haciaY = activo ? (ptr.y / h - 0.5) * 2 : 0
       if (reducido) {
         luz.x = ptr.x
         luz.y = ptr.y
         luz.a = activo ? 1 : 0
       } else {
-        par.x += ((activo ? (ptr.x / w - 0.5) * 2 : 0) - par.x) * 0.04 * dt
-        par.y += ((activo ? (ptr.y / h - 0.5) * 2 : 0) - par.y) * 0.04 * dt
+        par.x += (haciaX - par.x) * 0.04 * dt
+        par.y += (haciaY - par.y) * 0.04 * dt
         luz.x += (ptr.x - luz.x) * Math.min(1, 0.14 * dt)
         luz.y += (ptr.y - luz.y) * Math.min(1, 0.14 * dt)
         luz.a += ((activo ? 1 : 0) - luz.a) * Math.min(1, 0.06 * dt)
       }
+      calma = !fugaz && !chispas.length && Math.abs(haciaX - par.x) + Math.abs(haciaY - par.y) < 0.01 &&
+        Math.abs((activo ? 1 : 0) - luz.a) < 0.02 && (!activo || Math.hypot(ptr.x - luz.x, ptr.y - luz.y) < 1)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.globalAlpha = 1
       ctx.clearRect(0, 0, w, h)
@@ -297,6 +305,7 @@
         s = estrellas[i]
         x = px(s)
         y = py(s)
+        if (s.b - s.bf > 0.02) calma = false
         if (s.b > s.bf) s.b = reducido ? s.bf : s.b + (s.bf - s.b) * Math.min(1, 0.025 * dt)
         var titila = reducido ? 1 : 0.72 + 0.28 * Math.sin(ts * s.sp + s.ph)
         var al = Math.min(1, s.a * titila + s.b * 0.7)
@@ -335,6 +344,7 @@
         if (!fugaz && t > proxFugaz) {
           if (proxFugaz) {
             var dir = rand() < 0.5 ? 1 : -1
+            calma = false
             fugaz = { x: w * (0.15 + rand() * 0.7), y: h * rand() * 0.4, vx: dir * (6 + rand() * 4), vy: 2.2 + rand() * 2, v: 1 }
           }
           proxFugaz = t + 6000 + rand() * 9000
@@ -363,9 +373,22 @@
       ctx.globalAlpha = 1
     }
 
+    // Titilan tan despacio que en calma bastan 10 cuadros por segundo: se ve igual y el teléfono descansa. Con el
+    // puntero en movimiento, chispas o una estrella fugaz, el cielo va a la par de la pantalla.
     function bucle(t) {
+      reloj = 0
       dibujar(t)
+      if (calma) reloj = setTimeout(seguir, 90)
+      else seguir()
+    }
+    function seguir() {
+      reloj = 0
       raf = requestAnimationFrame(bucle)
+    }
+    function despertar() {
+      if (!reloj) return
+      clearTimeout(reloj)
+      seguir()
     }
     function iniciar() {
       if (corriendo || reducido || !visible || !w || document.hidden) return
@@ -376,9 +399,12 @@
     function parar() {
       corriendo = false
       cancelAnimationFrame(raf)
+      clearTimeout(reloj)
+      reloj = 0
     }
     function redibujar() {
-      if (!corriendo && w) dibujar(performance.now())
+      if (corriendo) despertar()
+      else if (w) dibujar(performance.now())
     }
 
     function medir() {

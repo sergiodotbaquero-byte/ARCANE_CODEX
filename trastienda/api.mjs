@@ -97,7 +97,8 @@ export async function laBase(entorno = process.env, { enNube = false } = {}) {
 async function catalogo(c) {
   c.cabeceras["Cache-Control"] = "public, max-age=0, must-revalidate"
   if (c.enNube) c.cabeceras["Netlify-CDN-Cache-Control"] = "public, durable, s-maxage=60, stale-while-revalidate=600"
-  if (!(await cuentas.tiendaAbierta(c.bd))) return { activa: false }
+  // sin cuentas abiertas se dice qué falta: la tienda lo explica al tocar «Entrar» (cuenta.js)
+  if (!(await cuentas.tiendaAbierta(c.bd))) return { activa: false, falta: "cuenta" }
   const r = await cambiosPublicos(c.bd), etiqueta = `W/"${r.version}-${r.base}"`
   c.cabeceras.ETag = etiqueta
   if (c.pedido.headers.get("if-none-match") === etiqueta) return new Response(null, { status: 304, headers: c.cabeceras })
@@ -179,7 +180,7 @@ export async function manejar(pedido, contexto = {}) {
       // sin base conectada la tienda funciona igual que siempre: la red recuerda la respuesta un rato
       if (e.codigo === "sin-base" && /\/catalogo$/.test(url.pathname)) {
         c.cabeceras["Netlify-CDN-Cache-Control"] = "public, durable, s-maxage=300"
-        return responder({ activa: false })
+        return responder({ activa: false, falta: "base" })
       }
       return responder({ error: e.codigo, mensaje: e.message, ...e.datos }, e.estado)
     }

@@ -14,7 +14,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  included_files = ["data/inventario.js", "data/precios.js"]
+  included_files = ["data/inventario.js", "data/textos.js", "data/precios.js", "data/servidor/oraculos.json"]
 
 # El service worker y el manifiesto se revisan en cada visita, para que las
 # actualizaciones de la página lleguen enseguida.

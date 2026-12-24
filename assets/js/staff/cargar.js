@@ -250,7 +250,7 @@ function montarArchivo(el) {
         const r = interpretar(leerTexto(bytes), { ediciones: sets })
         if (r.error) throw new Error(r.error[0].toLowerCase() + r.error.slice(1))
         const previa = huella && (await pedir("GET", "staff/lotes?huella=" + huella)).lotes[0], fu = uuid()
-        B.fuentes[fu] = { origen: "archivo", nombre: a.name.replace(/\.(csv|tsv|txt)$/i, ""), huella, lote: fu, formato: r.formato, ...(previa ? { previa: { fecha: previa.fecha, copias: previa.copias } } : {}) }
+        B.fuentes[fu] = { origen: "archivo", nombre: r.nombre || a.name.replace(/\.(csv|tsv|txt)$/i, ""), huella, lote: fu, formato: r.formato, ...(previa ? { previa: { fecha: previa.fecha, copias: previa.copias } } : {}) }
         for (const m of r.malas) B.malas.push({ fu, ...m })
         for (const x of r.filas) cola.push({ ...x, fu, formas: formas(x), i: 0 })
         if (!trabajando && cola.length === r.filas.length) total = 0

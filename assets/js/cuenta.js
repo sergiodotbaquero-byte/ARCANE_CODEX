@@ -1,5 +1,7 @@
 /* Codex Hobby Center — la cuenta de clientes: entrar, crear la cuenta, seguir los pedidos y guardar los
-   datos de entrega. Solo aparece si la tienda tiene su base de datos conectada (conexion.js).
+   datos de entrega. Necesita que la tienda tenga su base de datos conectada y la cuenta de administración
+   creada (conexion.js); mientras tanto, el botón «Entrar» explica qué falta. El equipo entra igual que los
+   clientes: su rol le muestra el botón para ir al panel.
 
    Enlaces que abre: #cuenta (la cuenta) y #enlace=… (elegir una clave; lo manda el staff por mensaje). */
 (function () {
@@ -7,7 +9,9 @@
 
   var NUBE = window.AC_NUBE, V = window.AC_VISUAL, CFG = window.AC_CONFIG || {}, esc = V.esc
   var T = null, caja = document.getElementById("cuentaCaja"), modal = document.getElementById("cuenta")
-  var enlace = "", pedidos = null
+  var enlace = "", pedidos = null, abiertas = false
+  var pendiente = null // se tocó «Entrar» (o se llegó con #cuenta) antes de que la tienda estuviera lista
+  var sesion = null // mientras se pregunta de quién es la sesión guardada
   var alEntrar = null // qué hacer después de entrar, si se llegó desde el pedido o el recibo
 
   function $(s, r) { return (r || caja).querySelector(s) }
@@ -22,13 +26,13 @@
   function ponerUsuario(u) {
     NUBE.usuario = u || null
     marca(!!u)
-    var inicial = u ? Array.from(u.nombre)[0].toUpperCase() : ""
-    document.querySelectorAll("[data-cuenta-abrir]").forEach(function (b) {
-      if (b.dataset.cuentaAbrir || !b.classList.contains("ac-cuenta-btn")) return
-      b.setAttribute("aria-label", u ? "Mi cuenta: " + u.nombre : "Entrar a mi cuenta")
+    document.querySelectorAll(".ac-cuenta-btn").forEach(function (b) {
+      b.setAttribute("aria-label", u ? "Mi cuenta: " + u.nombre : "Entrar o crear cuenta")
+      b.title = u ? "Mi cuenta" : "Entrar o crear cuenta"
       if (b.dataset.vacio === undefined) b.dataset.vacio = b.innerHTML
-      b.innerHTML = u ? "<b>" + esc(inicial) + "</b>" : b.dataset.vacio
+      b.innerHTML = u ? "<b>" + esc(Array.from(u.nombre)[0].toUpperCase()) + "</b><span>" + esc(u.nombre.split(" ")[0]) + "</span>" : b.dataset.vacio
     })
+    document.querySelectorAll("[data-cuenta-texto]").forEach(function (b) { b.textContent = u ? "Mi cuenta" : "Entrar o crear cuenta" })
     if (T) T.repintarCheckout()
   }
 
@@ -119,8 +123,34 @@
         : campo("correo", "Correo", "", { req: true, auto: "username", tipo: "email", max: 120 }) + campoClave("clave", "Clave")) +
       '<p class="ac-msg" role="alert"' + (mensaje ? ' data-s="error">' + esc(mensaje) : ">") + "</p>" +
       '<button type="submit" class="ac-btn ac-btn-solid">' + (crear ? "Crear mi cuenta" : "Entrar") + "</button>" +
-      (crear ? "" : '<button type="button" class="ac-linkbtn" data-vista-cuenta="olvide">Olvidé mi clave</button>') + "</form>")
+      (crear ? "" : '<button type="button" class="ac-linkbtn" data-vista-cuenta="olvide">Olvidé mi clave</button>') + "</form>" + (crear ? "" : EQUIPO))
     enfocar(crear ? "[name=nombre]" : "[name=correo]")
+  }
+  var EQUIPO = '<p class="ac-cuenta-equipo">¿Trabajas en la tienda? <a class="ac-enlace" href="/staff/">Entra al panel</a></p>'
+
+  // Todavía no hay cuentas que abrir: se dice por qué y qué se puede hacer mientras tanto
+  function verCerradas(vista) {
+    var seguir = function (texto, clase) { return '<button type="button" class="ac-btn ' + clase + '" data-cerrar-cuenta>' + texto + "</button>" }
+    var acciones = function (html) { return '<div class="ac-cuenta-form">' + html + "</div>" }
+    if (NUBE.falta === "respuesta") return esperar(NUBE.respuesta, vista)
+    if (NUBE.falta === "servidor")
+      pintar("entrar", "Abre la tienda desde su servidor", "Esta página se abrió con doble clic. Así funcionan el catálogo y los pedidos por mensaje, pero no las cuentas. En la carpeta del proyecto corre <code>npm run dev</code> y entra por la dirección que aparece.",
+        acciones('<a class="ac-btn ac-btn-solid" href="http://localhost:8765/#cuenta">Abrir localhost:8765</a>' + seguir("Seguir aquí", "ac-btn-line")))
+    else if (NUBE.falta === "conexion")
+      pintar("entrar", "No pudimos conectar con la tienda", "Revisa tu internet e intenta de nuevo. Lo que llevas en el carrito sigue ahí.",
+        acciones('<button type="button" class="ac-btn ac-btn-solid" data-reintentar>Intentar de nuevo</button>' + seguir("Seguir comprando", "ac-btn-line")))
+    else if (NUBE.falta === "cuenta" && NUBE.enCasa)
+      pintar("entrar", "Crea la primera cuenta", "Esta tienda todavía no tiene cuentas. La primera es la de administración: con ella entras al panel, y desde ese momento tus clientes también pueden crear la suya aquí.",
+        acciones('<a class="ac-btn ac-btn-solid" href="/staff/">Crear la cuenta de administración</a>' + seguir("Ahora no", "ac-btn-line")))
+    else
+      pintar("entrar", "Aún no abrimos las cuentas", "No necesitas una para comprar: arma tu pedido, envíanoslo y coordinamos el pago y la entrega por mensaje.",
+        acciones(seguir("Seguir comprando", "ac-btn-solid")) + EQUIPO)
+    enfocar("#cuentaTitulo")
+  }
+  // El servidor todavía no contesta: la ventana espera y después abre lo que toca
+  function esperar(promesa, vista) {
+    pintar("entrar", "Un momento…", "", '<p class="ac-cargando" data-espera><span class="ac-spin" aria-hidden="true"></span>Conectando con la tienda</p>')
+    promesa.then(function () { if (!modal.hidden && $("[data-espera]")) abrir(vista) })
   }
   function verOlvide() {
     pintar("entrar", "¿Olvidaste tu clave?",
@@ -242,8 +272,10 @@
   }
   function abrir(vista) {
     T.abrirModal(modal)
+    if (!NUBE.activa) return verCerradas(vista)
     if (enlace) return verElegirClave()
     if (NUBE.usuario) return verCuenta()
+    if (sesion) return esperar(sesion, vista)
     verEntrar(vista === "crear" ? "crear" : "entrar")
   }
   function cerrar() {
@@ -307,6 +339,10 @@
     var b = e.target.closest("button")
     if (!b) return
     if (b.hasAttribute("data-cerrar-cuenta")) return cerrar()
+    if (b.hasAttribute("data-reintentar")) {
+      history.replaceState(null, "", location.pathname + location.search + "#cuenta") // al volver se abre otra vez
+      return location.reload()
+    }
     if (b.dataset.vistaCuenta) return b.dataset.vistaCuenta === "olvide" ? verOlvide() : verEntrar(b.dataset.vistaCuenta)
     if (b.hasAttribute("data-ver-clave")) {
       var i = b.previousElementSibling, ver = i.type === "password"
@@ -366,9 +402,15 @@
     if (e.key === "Escape" && !modal.hidden) cerrar()
   })
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-cuenta-abrir]")
-    if (!b || !T) return
-    if (b.closest("#menuMovil")) document.getElementById("btnMenu").click()
+    // abierta con doble clic, el panel tampoco funciona: se explica cómo entrar en vez de mostrar la carpeta
+    var b = e.target.closest(NUBE.falta === "servidor" ? "[data-cuenta-abrir], [data-equipo]" : "[data-cuenta-abrir]")
+    if (!b) return
+    if (b.hasAttribute("data-equipo")) e.preventDefault()
+    window.AC_INICIO.cerrarMenu()
+    if (!T) {
+      pendiente = b.dataset.cuentaAbrir || "entrar"
+      return window.AC_INICIO.esperar(b)
+    }
     // desde el pedido se vuelve al pedido, ya con los datos de la cuenta
     var desde = T.checkoutAbierto()
     alEntrar = desde ? function () { T.abrirCheckout() } : null
@@ -378,24 +420,26 @@
   /* -------------------------------------------------------------- arranque */
 
   function iniciar() {
-    if (!NUBE.activa || T || !window.AC_TIENDA) return
-    T = window.AC_TIENDA
+    if (!window.AC_TIENDA) return
+    if (!T) {
+      T = window.AC_TIENDA
+      enlace = (/^#enlace=([\w-]{20,100})$/.exec(location.hash) || [])[1] || ""
+      if (enlace || location.hash === "#cuenta") pendiente = pendiente || "entrar"
+    }
+    if (!NUBE.activa) return abrirPendiente()
+    if (abiertas) return
+    abiertas = true
     document.querySelectorAll("[data-con-cuenta]").forEach(function (el) { el.hidden = false })
-    enlace = (/^#enlace=([\w-]{20,100})$/.exec(location.hash) || [])[1] || ""
-    var quiere = location.hash === "#cuenta"
-    if (enlace) abrir()
-    if (haySesion())
-      NUBE.pedir("GET", "cuenta").then(
-        function (r) {
-          ponerUsuario(r.usuario)
-          if (quiere && modal.hidden) abrir()
-        },
-        function () {},
-      )
-    else if (quiere) abrir()
+    if (haySesion()) sesion = NUBE.pedir("GET", "cuenta").then(function (r) { ponerUsuario(r.usuario) }, function () {}).then(function () { sesion = null })
+    abrirPendiente()
   }
-  NUBE.lista.then(iniciar)
-  window.addEventListener("ac-novedades", iniciar)
+  function abrirPendiente() {
+    var vista = pendiente
+    pendiente = null
+    if (vista && modal.hidden) abrir(vista)
+  }
+  window.addEventListener("ac-tienda", iniciar) // la tienda ya abrió (app.js)
+  window.addEventListener("ac-novedades", iniciar) // el servidor contestó tarde
 
   window.AC_CUENTA = {
     privacidad: PRIVACIDAD,

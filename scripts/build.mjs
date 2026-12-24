@@ -26,6 +26,14 @@ if (!archivos.includes("index.html")) fallar("Falta index.html en la carpeta del
 if (!archivos.includes("data/inventario.js")) {
   fallar("Falta data/inventario.js. Genéralo con «npm run inventario» y súbelo al repositorio.")
 }
+// el catálogo viaja en varios archivos que tienen que ser del mismo día (npm run catalogo los escribe juntos)
+const fechaDe = (rel, campo) => (existsSync(join(RAIZ, rel)) && (new RegExp(`"${campo}":"([^"]+)"`).exec(readFileSync(join(RAIZ, rel), "utf8").slice(0, 400)) || [])[1]) || null
+const inventario = readFileSync(join(RAIZ, "data/inventario.js"), "utf8").slice(0, 400)
+if (inventario.includes('"textos":true')) {
+  for (const rel of ["data/textos.js", "data/servidor/oraculos.json"]) {
+    if (fechaDe(rel, "inventario") !== fechaDe("data/inventario.js", "generado")) fallar(`${rel} no es del mismo catálogo que data/inventario.js. Ejecuta «npm run catalogo» y sube juntos todos los cambios de data/.`)
+  }
+}
 const privados = archivos.filter((a) => /\.(?:csv|tsv|xlsx?|py|db|env)$/i.test(a))
 if (privados.length) fallar(`Estos archivos no deben publicarse; sácalos de assets/:\n  ${privados.join("\n  ")}`)
 

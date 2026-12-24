@@ -1,5 +1,5 @@
-/* Codex Hobby Center — la tienda: catálogo, buscador, filtros, ficha de carta, carrito,
-   destacadas, ediciones y piezas visuales (sello, cielos estrellados, modos noche y pergamino). */
+/* Codex Hobby Center — la tienda: catálogo, buscador, filtros, ficha de carta, carrito, destacadas y
+   ediciones. Lo que no depende de las cartas (menú, sello, cielos, modos) ya lo puso inicio.js. */
 (function () {
   "use strict"
 
@@ -10,10 +10,13 @@
   var B = window.AC_BUSQUEDA
   var V = window.AC_VISUAL
   var K = window.AC_COMPRA // piezas de la compra (assets/js/compra.js)
+  var INICIO = window.AC_INICIO // lo que se ve y se usa antes que las cartas (assets/js/inicio.js)
   var esc = V.esc
   var raiz = document.getElementById("raiz")
   // ?carta=… : esta pestaña muestra una sola carta (index.html lo marca antes de pintar)
   var vistaCarta = document.documentElement.dataset.vista === "carta"
+  // en la pestaña de una carta, los enlaces a las secciones llevan a la página completa
+  var PAGINA = vistaCarta ? location.pathname : ""
   function $(s, r) {
     return (r || document).querySelector(s)
   }
@@ -46,154 +49,34 @@
     }
   }
 
-  /* =============================================================== tema */
-
-  // Los dos modos de la marca: «noche» (la versión maestra, por defecto) y «pergamino»
-  var cielosTema = [] // cielos cuyo fondo cambia con el modo: sus estrellas cambian de tinta
-  function tintaCielo() {
-    return raiz.dataset.theme === "light" ? V.PALETA.zafiro : V.PALETA.pergamino
-  }
-  function iconoTema(oscuro) {
-    return oscuro
-      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8"/></svg>'
-      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>'
-  }
-  function aplicarTema(t) {
-    var noche = t !== "light"
-    raiz.dataset.theme = noche ? "dark" : "light"
-    document.documentElement.style.colorScheme = noche ? "dark" : "light"
-    document.body.style.background = noche ? V.PALETA.noche : V.PALETA.pergamino
-    var meta = $('meta[name="theme-color"]')
-    if (meta) meta.content = noche ? V.PALETA.noche : V.PALETA.pergamino
-    $$("[data-tema]").forEach(function (b) {
-      b.innerHTML = iconoTema(noche)
-      b.setAttribute("aria-label", noche ? "Cambiar a modo pergamino (claro)" : "Cambiar a modo noche (oscuro)")
-    })
-    $$("[data-tema-nombre]").forEach(function (el) { el.textContent = noche ? "Modo noche" : "Modo pergamino" })
-    cielosTema.forEach(function (f) { f.tinta(tintaCielo()) })
-  }
-  aplicarTema(almacen.leer("ac-tema", "dark"))
-  $$("[data-tema]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var t = raiz.dataset.theme === "dark" ? "light" : "dark"
-      almacen.guardar("ac-tema", t)
-      aplicarTema(t)
-    })
-  })
-
-  /* ====================================================== piezas fijas */
-
-  // el sello de la marca, el astrolabio y las estrellas de cuatro puntas
-  $$("[data-logo]").forEach(function (el) {
-    el.outerHTML = V.logo({ tam: +el.dataset.logo, titulo: el.dataset.titulo, vivo: el.hasAttribute("data-vivo"), clase: el.dataset.clase })
-  })
-  $$("[data-astrolabio]").forEach(function (el) {
-    el.outerHTML = V.astrolabio()
-  })
-  $$("[data-chispa]").forEach(function (el) {
-    var b = document.createElement("button")
-    b.type = "button"
-    b.className = "ac-chispa"
-    b.tabIndex = -1
-    b.setAttribute("aria-label", "Girar la estrella")
-    b.innerHTML = V.chispa(+el.dataset.chispa || 24)
-    var vueltas = 0
-    b.addEventListener("click", function () {
-      vueltas++
-      b.style.transform = "rotate(" + vueltas * 90 + "deg)"
-    })
-    el.replaceWith(b)
-  })
-
-  $("#tarjetaCinta").innerHTML = V.marquesina(TIENDA, { duracion: 24 })
-
-  // banda de cuero: la luz de vela sigue al puntero
-  var banda = $("#banda")
-  if (banda && !V.reducido) {
-    banda.addEventListener("pointermove", function (e) {
-      var r = banda.getBoundingClientRect()
-      banda.style.setProperty("--lx", Math.round(e.clientX - r.left) + "px")
-      banda.style.setProperty("--ly", Math.round(e.clientY - r.top) + "px")
-    })
-  }
-
-  /* ============================================================ cielos */
-
-  // Cielos estrellados en canvas. Tocar el cielo del inicio o del pie enciende una estrella.
-  var encendidas = 0
-  function alEncender() {
-    encendidas++
-    $("#encendidas").textContent = "· " + encendidas + (encendidas === 1 ? " encendida" : " encendidas")
-  }
-  if (!vistaCarta) cielosTema.push(new V.CampoEstelar($("#cielo"), { seed: 102, densidad: 1, tinta: tintaCielo(), eventos: $("#inicio"), fugaces: true, alEncender: alEncender, despejar: $$(".ac-hero-title, .ac-hero-sello .ac-logo") }))
-  new V.CampoEstelar($("#bandaPie"), { seed: 106, densidad: 1.3, fugaces: true, alEncender: alEncender, despejar: $$("#bandaPie .ac-rotulo") })
-  new V.CampoEstelar($("#carritoCabeza"), { seed: 107, densidad: 1.6, interactivo: false })
-
-  /* ========================================================= navegación */
-
-  // en la pestaña de una carta, los enlaces a las secciones llevan a la página completa
-  var PAGINA = vistaCarta ? location.pathname : ""
-  if (vistaCarta) $$('a[href^="#"]').forEach(function (a) { a.setAttribute("href", PAGINA + a.getAttribute("href")) })
-
-  var menuBtn = $("#btnMenu"), menu = $("#menuMovil")
-  function cerrarMenu() {
-    menu.hidden = true
-    menuBtn.setAttribute("aria-expanded", "false")
-    menuBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5h11M2.5 11h11"/></svg>'
-  }
-  menuBtn.addEventListener("click", function () {
-    var abrir = menu.hidden
-    menu.hidden = !abrir
-    menuBtn.setAttribute("aria-expanded", String(abrir))
-    menuBtn.innerHTML = abrir
-      ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>'
-      : '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5h11M2.5 11h11"/></svg>'
-  })
-  document.addEventListener("click", function (e) {
-    var a = e.target.closest("[data-ir]")
-    if (a) cerrarMenu()
-  })
-  if (typeof IntersectionObserver === "function") {
-    var ioNav = new IntersectionObserver(
-      function (es) {
-        es.forEach(function (e) {
-          if (!e.isIntersecting) return
-          var s = e.target.dataset.seccion
-          $$(".ac-link[data-ir]").forEach(function (l) {
-            if (l.dataset.ir === s) l.setAttribute("aria-current", "true")
-            else l.removeAttribute("aria-current")
-          })
-        })
-      },
-      { rootMargin: "-40% 0px -55% 0px" },
-    )
-    $$("[data-seccion]").forEach(function (s) { ioNav.observe(s) })
-  }
-
-  V.revelar()
-
-  // imágenes que no cargan (íconos de ediciones muy nuevas, cartas sin imagen): se ocultan en vez de mostrarse rotas
-  document.addEventListener(
-    "error",
-    function (e) {
-      var t = e.target
-      if (t && t.tagName === "IMG") t.style.visibility = "hidden"
-    },
-    true,
-  )
-
   /* ===================================================================
-     A partir de aquí todo depende del inventario: el publicado (data/inventario.js)
-     más lo que haya cambiado desde entonces en la base de datos (conexion.js)
+     Todo depende del inventario: el publicado (data/inventario.js) más lo que haya
+     cambiado desde entonces en la base de datos (conexion.js)
      =================================================================== */
   window.AC_NUBE.lista.then(arrancar)
   function arrancar() {
   var NUBE = window.AC_NUBE
   if (!D || !D.productos || !D.cartas) {
-    $("#conteo").textContent = "Falta el inventario"
-    var v0 = $("#vacio")
+    $("#conteo").textContent = "Sin catálogo"
+    $("#grid").innerHTML = $("#destacadasGrid").innerHTML = ""
+    var v0 = $(vistaCarta ? "#cartaCaja" : "#vacio")
     v0.hidden = false
-    v0.innerHTML = "<h3>No encontré el inventario.</h3><p>Genera <code>data/inventario.js</code> ejecutando <code>python scripts/construir_inventario.py</code> en la carpeta del proyecto.</p>"
+    // a quien compra le falló la conexión; en el equipo de la tienda, falta generar el archivo
+    v0.innerHTML = NUBE.enCasa || location.protocol === "file:"
+      ? "<h3>No encontré el inventario.</h3><p>Genera <code>data/inventario.js</code> ejecutando <code>npm run catalogo</code> en la carpeta del proyecto.</p>"
+      : '<h3>No pudimos traer el catálogo.</h3><p>Suele ser la conexión. Revisa tu internet e intenta de nuevo.</p><div class="ac-ctas"><button type="button" class="ac-btn ac-btn-solid" id="reintentar">Intentar de nuevo</button></div>'
+    if ($("#reintentar")) $("#reintentar").addEventListener("click", function () { location.reload() })
+    // el buscador, el carrito y la cuenta necesitan las cartas: llevan a este aviso en vez de quedarse mudos
+    var alAviso = function () { v0.scrollIntoView({ behavior: V.reducido ? "auto" : "smooth", block: "center" }) }
+    var pedido = INICIO.alAbrir()
+    INICIO.esperar = alAviso
+    document.addEventListener("click", function (e) { if (e.target.closest("[data-abrir-carrito]")) alAviso() })
+    document.addEventListener("submit", function (e) {
+      if (!e.target.matches("form[data-buscador]")) return
+      e.preventDefault()
+      alAviso()
+    })
+    if (pedido.carrito || pedido.escrito) alAviso()
     return
   }
 
@@ -233,6 +116,7 @@
   Object.keys(porCarta).forEach(function (c) { porCarta[c].sort(ordenVersiones) })
 
   B.iniciar(D, { precio: function (p) { return p.$ } })
+  var textosListos = !D.textos // los textos de reglas pueden venir aparte (traerTextos)
 
   /* ------------------------------------------------- utilidades de carta */
 
@@ -320,11 +204,12 @@
 
   /* ---------------------------------------------------------- resumen */
 
-  var total = 0, raras = 0, oracles = new Set(), foils = 0, conSet = new Set()
+  // c._g identifica a la misma carta en cualquier edición (lo pone B.iniciar)
+  var total = 0, raras = 0, distintas = new Set(), foils = 0, conSet = new Set()
   P.forEach(function (p) {
     total += p.q
     var c = C[p.c]
-    oracles.add(c.o || c.id)
+    distintas.add(c._g)
     conSet.add(c.s)
     if (c.r === "r" || c.r === "m") raras += p.q
     if (p.f !== "n") foils += p.q
@@ -353,7 +238,7 @@
   $("#copy").textContent = "© " + new Date().getFullYear() + " " + TIENDA
   var stats = [
     [total, "Cartas en stock"],
-    [oracles.size, "Cartas distintas"],
+    [distintas.size, "Cartas distintas"],
     [nSets, "Ediciones"],
     [raras, "Raras y míticas"],
   ]
@@ -382,6 +267,10 @@
     if (qs.get("q")) estado.q = qs.get("q")
     if (qs.get("orden")) estado.orden = qs.get("orden")
   } catch (e) {}
+  // lo que alguien alcanzó a escribir o a tocar mientras bajaba el inventario
+  var antes = INICIO.alAbrir()
+  if (antes.q !== undefined) estado.q = antes.q
+  if (antes.orden) estado.orden = antes.orden
 
   var inputQ = $("#q"), inputInicio = $("#qInicio")
   inputQ.value = estado.q
@@ -395,6 +284,7 @@
   function popularidad(c) {
     return c.er || 1e9
   }
+  var porNombre = new Intl.Collator("es").compare
   function ordenar(r, analisis) {
     var hayTexto = analisis.grupos.some(function (g) { return g.texto })
     var nom = function (i) { return nombre(C[P[i].c]) }
@@ -403,8 +293,8 @@
     switch (estado.orden) {
       case "precio-desc": cmp = porPrecio; break
       case "precio-asc": cmp = function (x, y) { return P[x.i].$ - P[y.i].$ }; break
-      case "nombre": cmp = function (x, y) { return nom(x.i).localeCompare(nom(y.i), "es") }; break
-      case "mv": cmp = function (x, y) { return C[P[x.i].c].v - C[P[y.i].c].v || nom(x.i).localeCompare(nom(y.i), "es") }; break
+      case "nombre": cmp = function (x, y) { return porNombre(nom(x.i), nom(y.i)) }; break
+      case "mv": cmp = function (x, y) { return C[P[x.i].c].v - C[P[y.i].c].v || porNombre(nom(x.i), nom(y.i)) }; break
       case "rareza": cmp = function (x, y) { return M.ordenRareza[C[P[y.i].c].r] - M.ordenRareza[C[P[x.i].c].r] || porPrecio(x, y) }; break
       case "edicion": cmp = function (x, y) {
           var a = C[P[x.i].c], b = C[P[y.i].c]
@@ -557,31 +447,38 @@
     return Math.max(64, barra.getBoundingClientRect().bottom) + 12 - resultados.getBoundingClientRect().top
   }
 
-  function buscar() {
-    // se mide antes de cambiar nada, para no obligar al navegador a acomodar la página dos veces
-    var abajo = sobraArriba() > 16
+  // repaso: la misma búsqueda, ahora que llegaron los textos de las cartas. Si encuentra lo mismo no se toca
+  // nada; si aparecen más, la página se queda donde está.
+  function buscar(repaso) {
+    repaso = repaso === true
+    // se mide antes de cambiar nada, para no obligar al navegador a acomodar la página dos veces. La primera
+    // vez no hace falta: la página está abriendo y se queda donde está
+    var abajo = !repaso && !!estado.analisis && sobraArriba() > 16, vistas = repaso ? estado.mostrados : 0, idiomaAntes = idiomaVista
     var a = B.analizar(estado.q)
     var r = B.ejecutar(a, estado.panel)
     estado.texto = a.grupos.map(function (g) { return g.texto }).join(" ").trim()
     idiomaVista = decidirIdioma()
     botonesIdioma.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.idiomaNombres === idiomaVista)) })
     ordenar(r, a)
+    if (repaso && idiomaVista === idiomaAntes && r.length === estado.res.length && r.every(function (x, k) { return x.i === estado.res[k].i && x.d === estado.res[k].d })) {
+      pintarConteo()
+      if (!r.length) pintarVacio(a)
+      return
+    }
     estado.analisis = a
     estado.res = r
     estado.grupos = agrupar(r)
     estado.mostrados = 0
     grid.innerHTML = ""
-    var copias = 0, ng = estado.grupos.length
-    r.forEach(function (x) { copias += P[x.i].q })
-    conteo.textContent = ng
-      ? cartasTxt(ng) + " · " + copias.toLocaleString("es-CO") + (copias === 1 ? " copia" : " copias")
-      : "Sin resultados"
+    var ng = estado.grupos.length
+    pintarConteo()
     $("#verResultados").textContent = "Ver " + cartasTxt(ng)
     interpretar(a, estado.grupos)
     pintarActivos(a)
     if (r.length) {
       vacio.hidden = true
-      mostrarMas()
+      do mostrarMas()
+      while (estado.mostrados < Math.min(vistas, ng))
     } else {
       masBtn.hidden = true
       pintarVacio(a)
@@ -594,8 +491,21 @@
       else url.searchParams.delete("q")
       if (estado.orden !== "relevancia") url.searchParams.set("orden", estado.orden)
       else url.searchParams.delete("orden")
-      history.replaceState(null, "", url.pathname + url.search + url.hash)
+      // solo si cambió: replaceState obliga al navegador a acomodar toda la página antes de tiempo
+      if (url.href !== location.href) history.replaceState(null, "", url.pathname + url.search + url.hash)
     } catch (e) {}
+  }
+
+  // Mientras bajan los textos de reglas, una búsqueda todavía puede encontrar más cartas
+  function faltanTextos() {
+    return !textosListos && !!(estado.q || estado.panel.texto || estado.panel.especiales.length)
+  }
+  function pintarConteo() {
+    var ng = estado.grupos.length, copias = 0
+    estado.res.forEach(function (x) { copias += P[x.i].q })
+    conteo.textContent = ng
+      ? cartasTxt(ng) + " · " + copias.toLocaleString("es-CO") + (copias === 1 ? " copia" : " copias") + (faltanTextos() ? " · buscando en los textos…" : "")
+      : faltanTextos() ? "Buscando en los textos…" : "Sin resultados"
   }
 
   function interpretar(a, r) {
@@ -622,6 +532,11 @@
   }
 
   function pintarVacio(a) {
+    if (faltanTextos()) {
+      vacio.innerHTML = '<p class="ac-cargando"><span class="ac-spin" aria-hidden="true"></span>Buscando en los textos de las cartas…</p>'
+      vacio.hidden = false
+      return
+    }
     var g = a.grupos[0], texto = g && g.texto
     var html = V.chispa(28) + '<h3>No encontramos esa carta.</h3>'
     var sug = texto ? B.sugerencias(texto, 5) : []
@@ -709,18 +624,6 @@
   var listaSets = Array.from(cuentaSets.keys()).sort(function (a, b) {
     return ((SETS[b] || {}).y || "").localeCompare((SETS[a] || {}).y || "") || a.localeCompare(b)
   })
-  var cuentaClaves = contar(function (p, c) { return c.k || [] })
-  var listaClaves = Array.from(cuentaClaves.keys()).sort(function (a, b) { return cuentaClaves.get(b) - cuentaClaves.get(a) })
-  var cuentaAcabados = contar(function (p) { return p.f })
-  var cuentaIdiomas = contar(function (p) { return p.lg })
-  var cuentaBordes = contar(function (p, c) { return c.b })
-  var cuentaMarcos = contar(function (p, c) { return c.fr })
-  var cuentaFormatos = {}
-  D.formatos.forEach(function (f, fi) {
-    var n = 0
-    P.forEach(function (p) { if ("lr".indexOf(C[p.c].lg.charAt(fi)) >= 0) n++ })
-    cuentaFormatos[f] = n
-  })
   function claveES(k) {
     for (var en in M.claves) if (en.toLowerCase() === k.toLowerCase()) return M.claves[en]
     return k
@@ -749,64 +652,117 @@
     return '<div class="ac-row"><input class="ac-num" type="number" inputmode="decimal" step="' + (paso || 1) + '" data-fnum="' + a + '" placeholder="' + ph1 + '" aria-label="' + ph1 + '"><span>a</span><input class="ac-num" type="number" inputmode="decimal" step="' + (paso || 1) + '" data-fnum="' + b + '" placeholder="' + ph2 + '" aria-label="' + ph2 + '"></div>'
   }
 
-  var panelCuerpo = $("#panelCuerpo")
-  ;[
-    grupo("color", "Color",
-      '<div class="ac-pips">' + COLORES.map(function (c) { return pip(c, "colores") }).join("") + "</div>" +
-      '<label class="ac-select"><span class="ac-sr">Cómo combinar los colores</span><select data-fsel="modoColor">' +
-      '<option value="alguno">Tiene alguno de estos colores</option><option value="todos">Tiene todos estos colores</option>' +
-      '<option value="exacto">Exactamente estos colores</option><option value="maximo">Como máximo estos (cabe en el mazo)</option></select></label>' +
-      '<div class="ac-seg" role="group" aria-label="Qué color mirar"><button type="button" data-fset="campoColor" data-v="c" aria-pressed="true">Color</button><button type="button" data-fset="campoColor" data-v="id" aria-pressed="false">Identidad (Commander)</button></div>' +
-      '<label class="ac-check ac-check-nb"><input type="checkbox" data-fbool="multicolor"><span>Solo multicolores</span><em></em></label>', true),
-    grupo("tipo", "Tipo",
-      '<div class="ac-filters">' + M.tipos.map(function (t) { return chip("tipos", t[1].toLowerCase(), t[0]) }).join("") + "</div>" +
-      '<div class="ac-filters">' + M.supertipos.map(function (t) { return chip("supertipos", t[1].toLowerCase(), t[0]) }).join("") + "</div>" +
-      '<input class="ac-txt" data-ftxt="subtipo" placeholder="Subtipo: elfo, dragón, equipo, aura…" aria-label="Subtipo">', true),
-    grupo("mv", "Valor de maná",
-      '<div class="ac-filters">' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) { return chip("mvs", String(n), n === 7 ? "7+" : String(n)) }).join("") + "</div>", true),
-    grupo("rareza", "Rareza",
-      '<div class="ac-filters">' + ["c", "u", "r", "m", "s"].map(function (r) { return chip("rarezas", r, M.rarezas[r]) }).join("") + "</div>", true),
-    grupo("precio", "Precio (" + esc(CFG.moneda || "USD") + ")", rangoNum("precioMin", "precioMax", "Desde", "Hasta", CFG.redondeo || 1), "ancha"),
-    grupo("formato", "Formato",
-      '<label class="ac-select" style="width:100%"><span class="ac-sr">Legal en</span><select data-fsel="formato" style="width:100%"><option value="">Cualquier formato</option>' +
-      D.formatos.filter(function (f) { return cuentaFormatos[f] && f !== "future" }).map(function (f) {
-        return '<option value="' + f + '">Legal en ' + esc(M.formatos[f] || f) + " (" + cuentaFormatos[f] + ")</option>"
-      }).join("") + "</select></label>", "ancha"),
-    grupo("edicion", "Edición",
-      '<input class="ac-txt" data-buscar-lista="sets" placeholder="Filtrar ediciones…" aria-label="Filtrar ediciones">' +
-      '<div class="ac-checklist" data-lista="sets">' + listaSets.map(function (s) {
-        var ic = iconoSet(s)
-        return '<label class="ac-check" data-texto="' + esc(B.norm(s + " " + nombreSet(s))) + '"><input type="checkbox" data-f="sets" data-v="' + esc(s) + '">' + (ic ? '<img src="' + ic + '" alt="" loading="lazy">' : "<i></i>") + "<span>" + esc(nombreSet(s)) + "</span><em>" + cuentaSets.get(s) + "</em></label>"
-      }).join("") + "</div>", "ancha"),
-    grupo("pt", "Fuerza y resistencia",
-      '<span class="ac-mini">Fuerza</span>' + rangoNum("fuerzaMin", "fuerzaMax", "Mín.", "Máx.") +
-      '<span class="ac-mini">Resistencia</span>' + rangoNum("resMin", "resMax", "Mín.", "Máx.")),
-    grupo("claves", "Habilidades",
-      '<input class="ac-txt" data-buscar-lista="claves" placeholder="Filtrar: vuela, prisa, arrollar…" aria-label="Filtrar habilidades">' +
-      '<div class="ac-checklist" data-lista="claves">' + listaClaves.map(function (k) {
-        var es = claveES(k)
-        return '<label class="ac-check ac-check-nb" data-texto="' + esc(B.norm(es + " " + k)) + '"><input type="checkbox" data-f="claves" data-v="' + esc(k.toLowerCase()) + '"><span>' + esc(es) + (es !== k ? ' <small style="color:var(--ac-muted)">· ' + esc(k) + "</small>" : "") + "</span><em>" + cuentaClaves.get(k) + "</em></label>"
-      }).join("") + "</div>"),
-    grupo("acabado", "Acabado e idioma",
-      '<div class="ac-filters">' + ["n", "f", "e"].filter(function (f) { return cuentaAcabados.get(f) }).map(function (f) { return chip("acabados", f, M.acabados[f], cuentaAcabados.get(f)) }).join("") + "</div>" +
-      '<div class="ac-filters">' + Array.from(cuentaIdiomas.keys()).map(function (l) { return chip("idiomas", l, M.idiomas[l] || l, cuentaIdiomas.get(l)) }).join("") + "</div>", "ancha"),
-    grupo("especiales", "Características",
-      '<div class="ac-filters">' + M.especiales.map(function (e) { return chip("especiales", e[0], e[1]) }).join("") + "</div>"),
-    grupo("produce", "Produce maná",
-      '<div class="ac-pips">' + COLORES.map(function (c) { return pip(c, "produce") }).join("") + "</div>"),
-    grupo("texto", "Texto y artista",
-      '<input class="ac-txt" data-ftxt="texto" placeholder="El texto dice… (ej. roba una carta)" aria-label="Texto de reglas">' +
-      '<input class="ac-txt" data-ftxt="artista" placeholder="Artista" aria-label="Artista" list="listaArtistas"><datalist id="listaArtistas">' +
-      Array.from(new Set(C.map(function (c) { return c.a }).filter(Boolean))).sort().map(function (a) { return '<option value="' + esc(a) + '">' }).join("") + "</datalist>"),
-    grupo("anio", "Año de impresión", rangoNum("anioMin", "anioMax", "Desde", "Hasta")),
-    grupo("borde", "Borde y marco",
-      '<div class="ac-filters">' + Array.from(cuentaBordes.keys()).map(function (b) { return chip("bordes", b, BORDES[b] || b, cuentaBordes.get(b)) }).join("") + "</div>" +
-      '<div class="ac-filters">' + Array.from(cuentaMarcos.keys()).sort().map(function (f) { return chip("marcos", f, M.marcos[f] || f, cuentaMarcos.get(f)) }).join("") + "</div>"),
-    grupo("stock", "Disponibilidad", '<label class="ac-check ac-check-nb"><input type="checkbox" data-fstock><span>Con 2 o más copias</span><em></em></label>'),
+  // Son cientos de ediciones, habilidades y artistas: se arma por pasos en los ratos libres, después de abrir la
+  // tienda (ver preparar). Si alguien abre los filtros antes, lo que falte se hace de una vez.
+  var panelCuerpo = $("#panelCuerpo"), pasosPanel = [
+    function () {
+      grupo("color", "Color",
+        '<div class="ac-pips">' + COLORES.map(function (c) { return pip(c, "colores") }).join("") + "</div>" +
+        '<label class="ac-select"><span class="ac-sr">Cómo combinar los colores</span><select data-fsel="modoColor">' +
+        '<option value="alguno">Tiene alguno de estos colores</option><option value="todos">Tiene todos estos colores</option>' +
+        '<option value="exacto">Exactamente estos colores</option><option value="maximo">Como máximo estos (cabe en el mazo)</option></select></label>' +
+        '<div class="ac-seg" role="group" aria-label="Qué color mirar"><button type="button" data-fset="campoColor" data-v="c" aria-pressed="true">Color</button><button type="button" data-fset="campoColor" data-v="id" aria-pressed="false">Identidad (Commander)</button></div>' +
+        '<label class="ac-check ac-check-nb"><input type="checkbox" data-fbool="multicolor"><span>Solo multicolores</span><em></em></label>', true)
+    },
+    function () {
+      grupo("tipo", "Tipo",
+        '<div class="ac-filters">' + M.tipos.map(function (t) { return chip("tipos", t[1].toLowerCase(), t[0]) }).join("") + "</div>" +
+        '<div class="ac-filters">' + M.supertipos.map(function (t) { return chip("supertipos", t[1].toLowerCase(), t[0]) }).join("") + "</div>" +
+        '<input class="ac-txt" data-ftxt="subtipo" placeholder="Subtipo: elfo, dragón, equipo, aura…" aria-label="Subtipo">', true)
+    },
+    function () {
+      grupo("mv", "Valor de maná",
+        '<div class="ac-filters">' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) { return chip("mvs", String(n), n === 7 ? "7+" : String(n)) }).join("") + "</div>", true)
+    },
+    function () {
+      grupo("rareza", "Rareza",
+        '<div class="ac-filters">' + ["c", "u", "r", "m", "s"].map(function (r) { return chip("rarezas", r, M.rarezas[r]) }).join("") + "</div>", true)
+    },
+    function () {
+      grupo("precio", "Precio (" + esc(CFG.moneda || "USD") + ")", rangoNum("precioMin", "precioMax", "Desde", "Hasta", CFG.redondeo || 1), "ancha")
+    },
+    function () {
+      var cuentaFormatos = {}
+      D.formatos.forEach(function (f, fi) {
+        var n = 0
+        P.forEach(function (p) { if ("lr".indexOf(C[p.c].lg.charAt(fi)) >= 0) n++ })
+        cuentaFormatos[f] = n
+      })
+      grupo("formato", "Formato",
+        '<label class="ac-select" style="width:100%"><span class="ac-sr">Legal en</span><select data-fsel="formato" style="width:100%"><option value="">Cualquier formato</option>' +
+        D.formatos.filter(function (f) { return cuentaFormatos[f] && f !== "future" }).map(function (f) {
+          return '<option value="' + f + '">Legal en ' + esc(M.formatos[f] || f) + " (" + cuentaFormatos[f] + ")</option>"
+        }).join("") + "</select></label>", "ancha")
+    },
+    function () {
+      grupo("edicion", "Edición",
+        '<input class="ac-txt" data-buscar-lista="sets" placeholder="Filtrar ediciones…" aria-label="Filtrar ediciones">' +
+        '<div class="ac-checklist" data-lista="sets">' + listaSets.map(function (s) {
+          var ic = iconoSet(s)
+          return '<label class="ac-check" data-texto="' + esc(B.norm(s + " " + nombreSet(s))) + '"><input type="checkbox" data-f="sets" data-v="' + esc(s) + '">' + (ic ? '<img src="' + ic + '" alt="" loading="lazy">' : "<i></i>") + "<span>" + esc(nombreSet(s)) + "</span><em>" + cuentaSets.get(s) + "</em></label>"
+        }).join("") + "</div>", "ancha")
+    },
+    function () {
+      grupo("pt", "Fuerza y resistencia",
+        '<span class="ac-mini">Fuerza</span>' + rangoNum("fuerzaMin", "fuerzaMax", "Mín.", "Máx.") +
+        '<span class="ac-mini">Resistencia</span>' + rangoNum("resMin", "resMax", "Mín.", "Máx."))
+    },
+    function () {
+      var cuentaClaves = contar(function (p, c) { return c.k || [] })
+      var listaClaves = Array.from(cuentaClaves.keys()).sort(function (a, b) { return cuentaClaves.get(b) - cuentaClaves.get(a) })
+      grupo("claves", "Habilidades",
+        '<input class="ac-txt" data-buscar-lista="claves" placeholder="Filtrar: vuela, prisa, arrollar…" aria-label="Filtrar habilidades">' +
+        '<div class="ac-checklist" data-lista="claves">' + listaClaves.map(function (k) {
+          var es = claveES(k)
+          return '<label class="ac-check ac-check-nb" data-texto="' + esc(B.norm(es + " " + k)) + '"><input type="checkbox" data-f="claves" data-v="' + esc(k.toLowerCase()) + '"><span>' + esc(es) + (es !== k ? ' <small style="color:var(--ac-muted)">· ' + esc(k) + "</small>" : "") + "</span><em>" + cuentaClaves.get(k) + "</em></label>"
+        }).join("") + "</div>")
+    },
+    function () {
+      var cuentaAcabados = contar(function (p) { return p.f }), cuentaIdiomas = contar(function (p) { return p.lg })
+      grupo("acabado", "Acabado e idioma",
+        '<div class="ac-filters">' + ["n", "f", "e"].filter(function (f) { return cuentaAcabados.get(f) }).map(function (f) { return chip("acabados", f, M.acabados[f], cuentaAcabados.get(f)) }).join("") + "</div>" +
+        '<div class="ac-filters">' + Array.from(cuentaIdiomas.keys()).map(function (l) { return chip("idiomas", l, M.idiomas[l] || l, cuentaIdiomas.get(l)) }).join("") + "</div>", "ancha")
+    },
+    function () {
+      grupo("especiales", "Características",
+        '<div class="ac-filters">' + M.especiales.map(function (e) { return chip("especiales", e[0], e[1]) }).join("") + "</div>")
+    },
+    function () {
+      grupo("produce", "Produce maná",
+        '<div class="ac-pips">' + COLORES.map(function (c) { return pip(c, "produce") }).join("") + "</div>")
+    },
+    function () {
+      grupo("texto", "Texto y artista",
+        '<input class="ac-txt" data-ftxt="texto" placeholder="El texto dice… (ej. roba una carta)" aria-label="Texto de reglas">' +
+        '<input class="ac-txt" data-ftxt="artista" placeholder="Artista" aria-label="Artista" list="listaArtistas"><datalist id="listaArtistas">' +
+        Array.from(new Set(C.map(function (c) { return c.a }).filter(Boolean))).sort().map(function (a) { return '<option value="' + esc(a) + '">' }).join("") + "</datalist>")
+    },
+    function () {
+      grupo("anio", "Año de impresión", rangoNum("anioMin", "anioMax", "Desde", "Hasta"))
+    },
+    function () {
+      var cuentaBordes = contar(function (p, c) { return c.b }), cuentaMarcos = contar(function (p, c) { return c.fr })
+      grupo("borde", "Borde y marco",
+        '<div class="ac-filters">' + Array.from(cuentaBordes.keys()).map(function (b) { return chip("bordes", b, BORDES[b] || b, cuentaBordes.get(b)) }).join("") + "</div>" +
+        '<div class="ac-filters">' + Array.from(cuentaMarcos.keys()).sort().map(function (f) { return chip("marcos", f, M.marcos[f] || f, cuentaMarcos.get(f)) }).join("") + "</div>")
+    },
+    function () {
+      grupo("stock", "Disponibilidad", '<label class="ac-check ac-check-nb"><input type="checkbox" data-fstock><span>Con 2 o más copias</span><em></em></label>')
+    },
+    function () {
+      panelCuerpo.innerHTML = COLUMNAS.map(function (ids) {
+        return '<div class="ac-panel-col">' + ids.map(function (id) { return GRUPOS[id] }).join("") + "</div>"
+      }).join("")
+      sincronizarPanel()
+    },
   ]
-  panelCuerpo.innerHTML = COLUMNAS.map(function (ids) {
-    return '<div class="ac-panel-col">' + ids.map(function (id) { return GRUPOS[id] }).join("") + "</div>"
-  }).join("")
+  function armarPanel(quedaTiempo) {
+    while (pasosPanel.length) {
+      pasosPanel.shift()()
+      if (quedaTiempo && !quedaTiempo()) return !pasosPanel.length
+    }
+    return true
+  }
 
   // fuera del menú solo queda el atajo más usado: los colores
   $("#rapidos").innerHTML =
@@ -1034,6 +990,7 @@
     panel.style.maxHeight = pantallaAncha.matches ? Math.max(260, Math.round(window.innerHeight - y - 16)) + "px" : ""
   }
   function abrirPanel() {
+    armarPanel()
     raiz.dataset.panel = "abierto"
     btnFiltros.setAttribute("aria-expanded", "true")
     if (pantallaAncha.matches) {
@@ -1235,7 +1192,6 @@
   }
   window.addEventListener("storage", function (e) {
     if (e.key === "ac-carrito" || e.key === null) recargarCarrito()
-    else if (e.key === "ac-tema") aplicarTema(almacen.leer("ac-tema", "dark"))
   })
   window.addEventListener("pageshow", function (e) { if (e.persisted) recargarCarrito() })
   function itemsCarrito() {
@@ -2054,7 +2010,7 @@
   // Las otras impresiones en stock de la misma carta, una por impresión con su versión más barata
   function otrasImpresiones(c, actual) {
     var por = {}, lista = []
-    B.hermanos(c.o || c.id).forEach(function (j) {
+    B.impresiones(c).forEach(function (j) {
       var cj = P[j].c
       if (cj === actual) return
       if (!por[cj]) {
@@ -2072,7 +2028,7 @@
     return '<div class="ac-flip" data-foil="' + (p.f !== "n") + '" data-girada="false" title="Arrástrala para girarla · tócala para voltearla">' +
       '<div class="ac-flip-in">' +
       (c.img ? '<img src="' + imagen(c, "large") + '" alt="' + esc(n) + '" draggable="false">' : '<div class="ac-ph-wrap">' + marcador(c) + "</div>") +
-      '<span class="ac-glare" aria-hidden="true"></span>' +
+      '<span class="ac-foil" aria-hidden="true"><i></i></span><span class="ac-glare" aria-hidden="true"></span>' +
       (c.img === 2
         ? '<img class="ac-back" src="' + imagen(c, "large", "back") + '" alt="Reverso de ' + esc(n) + '" draggable="false">'
         : '<div class="ac-back ac-dorso" aria-hidden="true">' + V.logo({ tam: 140 }) + "</div>") +
@@ -2083,7 +2039,7 @@
             return '<button type="button" role="radio" data-acabado="' + f + '" aria-checked="' + (f === p.f) + '">' + (f !== "n" ? V.chispa(11) : "") + esc(M.acabados[f]) + "</button>"
           }).join("") + "</div>"
         : "") +
-      (c.uri ? '<a class="ac-linkbtn" href="' + esc(c.uri) + '" target="_blank" rel="noopener">Ver en Scryfall ↗</a>' : "")
+      '<a class="ac-linkbtn" href="https://scryfall.com/card/' + encodeURIComponent(c.s) + "/" + encodeURIComponent(c.cn) + (c.lang && c.lang !== "en" ? "/" + c.lang : "") + '" target="_blank" rel="noopener">Ver en Scryfall ↗</a>'
   }
 
   function infoFicha(i) {
@@ -2107,7 +2063,7 @@
       "<" + h + ' id="fichaTitulo">' + esc(n) + "</" + h + ">" +
       (sub || otros.length ? '<p class="ac-modal-en">' + esc(sub) + (otros.length ? (sub ? " · " : "") + "también: " + otros.map(esc).join(", ") : "") + "</p>" : "") +
       '<div class="ac-typeline"><span>' + esc(tipo) + '</span><span class="ac-mana">' + conSimbolos(c.m || "") + "</span></div>" +
-      (texto ? '<div class="ac-oracle">' + textoReglas(texto) + "</div>" : "") +
+      (texto ? '<div class="ac-oracle">' + textoReglas(texto) + "</div>" : textosListos ? "" : '<div class="ac-oracle ac-espera" aria-hidden="true"><b></b><b></b></div>') +
       (hayES ? '<button type="button" class="ac-linkbtn" style="align-self:flex-start;margin-left:-6px" data-ficha-idioma>' + (enES ? "Ver en inglés" : "Ver en español") + "</button>" : "") +
       (pt ? '<span class="ac-pt">' + esc(pt) + "</span>" : "") +
       '<div class="ac-specs">' +
@@ -2310,7 +2266,7 @@
       else if (!ficha.hidden) cerrarFicha()
       else if (cajon.dataset.abierto === "true") cerrarCarrito()
       else if (raiz.dataset.panel) cerrarPanel()
-      else if (!menu.hidden) cerrarMenu()
+      else if (INICIO.menuAbierto()) INICIO.cerrarMenu()
     }
     if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ficha.hidden && checkout.hidden && !vistaCarta) {
       e.preventDefault()
@@ -2325,9 +2281,9 @@
     var vistos = new Set(), lista = []
     var orden = P.map(function (p, i) { return i }).sort(function (a, b) { return P[b].$ - P[a].$ })
     for (var k = 0; k < orden.length && lista.length < (CFG.destacadas || 8); k++) {
-      var c = C[P[orden[k]].c], o = c.o || c.id
-      if (vistos.has(o)) continue
-      vistos.add(o)
+      var c = C[P[orden[k]].c]
+      if (vistos.has(c._g)) continue
+      vistos.add(c._g)
       lista.push(orden[k])
     }
     $("#destacadasInfo").textContent = lista.length + " cartas · desde " + formato(lista.length ? P[lista[lista.length - 1]].$ : 0)
@@ -2363,17 +2319,16 @@
 
   /* ======================================================== ediciones */
 
+  var porSet = {}
+  P.forEach(function (p) {
+    var c = C[p.c], x = porSet[c.s] || (porSet[c.s] = { q: 0, u: new Set(), rr: 0 })
+    x.q += p.q
+    x.u.add(c._g)
+    if (c.r === "r" || c.r === "m") x.rr += p.q
+  })
   var infoSets = listaSets.map(function (s) {
-    var q = 0, uniq = new Set(), rr = 0
-    P.forEach(function (p) {
-      var c = C[p.c]
-      if (c.s !== s) return
-      q += p.q
-      uniq.add(c.o || c.id)
-      if (c.r === "r" || c.r === "m") rr += p.q
-    })
-    var meta = SETS[s] || {}
-    return { s: s, n: meta.n || s.toUpperCase(), y: meta.y || "", t: meta.t || "", i: meta.i || "", q: q, u: uniq.size, rr: rr }
+    var meta = SETS[s] || {}, x = porSet[s]
+    return { s: s, n: meta.n || s.toUpperCase(), y: meta.y || "", t: meta.t || "", i: meta.i || "", q: x.q, u: x.u.size, rr: x.rr }
   })
   var setIdx = 0, setTipo = "todos", setTodos = false
   var anios = infoSets.map(function (x) { return +x.y.slice(0, 4) }).filter(Boolean)
@@ -2385,8 +2340,7 @@
     if (!x) return
     $("#setWidget").innerHTML =
       '<div class="ac-sky-row"><span class="ac-label">Edición</span><button type="button" class="ac-today" data-on="' + (setIdx !== 0) + '" data-set-hoy' + (setIdx === 0 ? " disabled" : "") + ">" + (setIdx === 0 ? "La más reciente" : "Volver a la más reciente") + "</button></div>" +
-      '<div class="ac-sky-moon"><svg viewBox="-70 -70 140 140" aria-hidden="true"><g class="ac-orbit-spin" style="animation-duration:40s"><circle r="64" fill="none" stroke="var(--ac-line-strong)" stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"/><rect x="60.5" y="-3.5" width="7" height="7" transform="rotate(45 64 0)" fill="var(--ac-blue)"/></g>' +
-      '<defs><clipPath id="lunaSet"><circle r="50"/></clipPath></defs></svg>' +
+      '<div class="ac-sky-moon"><svg class="ac-orbit-spin" viewBox="-70 -70 140 140" aria-hidden="true"><circle r="64" fill="none" stroke="var(--ac-line-strong)" stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"/><rect x="60.5" y="-3.5" width="7" height="7" transform="rotate(45 64 0)" fill="var(--ac-blue)"/></svg>' +
       '<div class="ac-moon-fill" style="background:' + V.cieloCss(V.hashStr(x.s), { estrellas: 26 }) + '"></div>' +
       (x.i ? '<img src="' + x.i + '" alt="">' : "") + "</div>" +
       '<div style="text-align:center"><h3 aria-live="polite">' + esc(x.n) + '</h3><span class="ac-mono" style="color:var(--ac-muted)">' + esc(x.s.toUpperCase()) + (x.y ? " · " + esc(fechaLarga(x.y)) : "") + "</span></div>" +
@@ -2473,6 +2427,39 @@
   if (CFG.instagram) pie.insertAdjacentHTML("beforeend", '<a href="https://instagram.com/' + esc(CFG.instagram) + '" target="_blank" rel="noopener">Instagram</a>')
   if (CFG.correo) pie.insertAdjacentHTML("beforeend", '<a href="mailto:' + esc(CFG.correo) + '">Correo</a>')
 
+  /* ========================================= lo que puede esperar un poco */
+
+  // El buscador indexa las palabras de a poco, en los ratos libres de la página. El cielo animado puede no
+  // dejar ninguno, así que cada trozo tiene un plazo. Si alguien busca antes, lo que falte se hace de una vez.
+  function descanso(f) {
+    if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 150 })
+    else setTimeout(f, 60)
+  }
+  function preparar() {
+    var hasta = performance.now() + 8, quedaTiempo = function () { return performance.now() < hasta }
+    if (!B.preparar(quedaTiempo) || !armarPanel(quedaTiempo)) descanso(preparar)
+  }
+
+  // Los textos de reglas bajan cuando las cartas ya se ven (data/textos.js). Si no llegan después de tres
+  // intentos, la tienda sigue sin ellos: se busca por nombre y por tipo.
+  function traerTextos(intento) {
+    if (textosListos) return
+    var s = document.createElement("script")
+    s.src = "data/textos.js"
+    s.onload = ponerTextos
+    s.onerror = function () { intento < 3 ? setTimeout(function () { traerTextos(intento + 1) }, intento * 4000) : ponerTextos() }
+    document.body.appendChild(s)
+  }
+  function ponerTextos() {
+    textosListos = true
+    B.ponerTextos(window.AC_TEXTOS)
+    window.AC_TEXTOS = null
+    if (fichaActual >= 0 && (vistaCarta || !ficha.hidden)) pintarFicha()
+    if (vistaCarta) return
+    if (estado.q || cuentaPanel()) buscar(true)
+    descanso(preparar)
+  }
+
   /* ========================================================== arranque */
 
   pintarCarrito()
@@ -2518,17 +2505,14 @@
     pintarSetWidget()
     pintarTiposSet()
     pintarListaSets()
-    // el vocabulario que reconoce el idioma de la búsqueda se arma de a poco, en los ratos libres de la
-    // página; el cielo animado puede no dejar ninguno, así que cada trozo tiene un plazo
-    var descanso = function (f) {
-      if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 150 })
-      else setTimeout(f, 60)
-    }
-    descanso(function preparar() {
-      var hasta = performance.now() + 8
-      if (!B.prepararIdioma(function () { return performance.now() < hasta })) descanso(preparar)
-    })
+    descanso(preparar)
   }
+  traerTextos(1)
   V.revelar()
+  if (antes.carrito) abrirCarrito()
+  // quien ya estaba escribiendo ve las sugerencias sin tener que teclear otra letra
+  var activo = document.activeElement
+  if (activo && activo.closest("form[data-buscador]") && antes.escrito) activo.dispatchEvent(new Event("input"))
+  window.dispatchEvent(new Event("ac-tienda")) // la tienda está abierta: ya puede atender la cuenta (cuenta.js)
   } // arrancar
 })()

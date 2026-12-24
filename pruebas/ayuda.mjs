@@ -102,5 +102,5 @@ export function scryfallFalso(cartas, { ediciones = {} } = {}) {
     const k = m && cartas.find((c) => c.set === m[1] && c.collector_number === decodeURIComponent(m[2]) && c.lang === m[3])
     return k ? json(k) : json({ object: "error" }, 404)
   }
-  return { pedidos, quitar: () => (globalThis.fetch = real) }
+  return { pedidos, cartas, quitar: () => (globalThis.fetch = real) }
 }

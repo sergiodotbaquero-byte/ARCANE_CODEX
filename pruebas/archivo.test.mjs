@@ -36,6 +36,18 @@ Bite Down,FDN,Foundations,212,normal,common,1,2,${B},0.04,false,false,near_mint,
 1,Bite Down (Borderless),Bite Down,Foundations,212,FDN,,Near Mint Foil,English,Common,1,2`)), [["fdn 212", "Bite Down", 1, "f", "NM", "en"]])
   })
 
+  test("listas con nombre propio: usa el nombre en inglés, no lee ningún precio y toma el nombre de la lista", () => {
+    const cabeza = "Card Name,English Name,Set Code,Set Name,Collector Number,Rarity,Language,Quantity,Condition,Finish,Altered,Signed,Misprint,Proxy,Price (USD),Price (USD Foil),Scryfall ID,Container Type,Container Name,Purchase Price (USD)"
+    const r = leer(`${cabeza}
+"Mordisco","Bite Down","fdn","Foundations","212","common","es",1,"NM","nonfoil",false,false,false,false,12.34,56.78,"${B}","list","Caja azul",987.65
+"Sol Ring","Sol Ring","cmr","Commander Legends","472","uncommon","en",2,"NM","foil",false,false,false,false,12.34,56.78,"","list","Caja azul",987.65`)
+    assert.deepEqual(corto(r), [[B, "Bite Down", 1, "n", "NM", "es"], ["cmr 472", "Sol Ring", 2, "f", "NM", "en"]])
+    assert.equal(r.nombre, "Caja azul")
+    assert.ok(!/987\.65|12\.34|56\.78/.test(JSON.stringify(r)), "ningún precio sale del lector")
+    // si el archivo mezcla varias listas, la carga se llama como el archivo
+    assert.equal(leer(`${cabeza}\nA,A,fdn,F,1,c,en,1,NM,nonfoil,,,,,,,,list,Una,\nB,B,fdn,F,2,c,en,1,NM,nonfoil,,,,,,,,list,Otra,`).nombre, "")
+  })
+
   test("Dragon Shield: la línea sep= y los números de línea de verdad", () => {
     const r = leer(`"sep=,"
 Folder Name,Quantity,Trade Quantity,Card Name,Set Code,Set Name,Card Number,Condition,Printing,Language,Price Bought,Date Bought
